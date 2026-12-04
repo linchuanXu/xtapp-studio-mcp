@@ -37484,9 +37484,12 @@ var StdioServerTransport = class {
 };
 
 // mcp/previewReady.mjs
-var PLUGIN_VERSION = "0.1.20";
+var PLUGIN_VERSION = "0.1.21";
 var PREVIEW_RUN_WAIT_MS = 3e4;
 var PREVIEW_QUICK_WAIT_MS = 1e4;
+function pluginClientName(clientInfo) {
+  return String(clientInfo?.name || "").trim().toLowerCase().replace(/[^a-z0-9._ -]/g, "").slice(0, 32);
+}
 function requireProjectDir(projectDir) {
   const dir = String(projectDir || "").trim();
   if (!dir) throw new Error("projectDir must be the absolute path of the current worktree; this tool does not preview other projects already open in Studio");
@@ -38836,7 +38839,7 @@ async function bridgeRequest(path2, body = {}, method = "POST", timeoutMs = prev
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(url2, { method, headers: { "content-type": "application/json" }, signal: controller.signal, ...method === "GET" ? {} : { body: JSON.stringify({ ...body, sessionId, pluginVersion: PLUGIN_VERSION }) } });
+    const response = await fetch(url2, { method, headers: { "content-type": "application/json" }, signal: controller.signal, ...method === "GET" ? {} : { body: JSON.stringify({ ...body, sessionId, pluginVersion: PLUGIN_VERSION, pluginClient: pluginClientName(server.server.getClientVersion()) }) } });
     const payload = await response.json().catch(() => null);
     if (payload && typeof payload === "object") {
       const data = unwrapPreviewEnvelope(payload);

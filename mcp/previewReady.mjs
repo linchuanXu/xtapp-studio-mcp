@@ -1,6 +1,11 @@
-export const PLUGIN_VERSION = '0.1.20'
+export const PLUGIN_VERSION = '0.1.21'
 export const PREVIEW_RUN_WAIT_MS = 30_000
 export const PREVIEW_QUICK_WAIT_MS = 10_000
+
+/** Which agent host runs this MCP (claude-code, cursor-vscode, codex…), from the MCP initialize handshake. Only the name, for usage counts. */
+export function pluginClientName(clientInfo) {
+  return String(clientInfo?.name || '').trim().toLowerCase().replace(/[^a-z0-9._ -]/g, '').slice(0, 32)
+}
 
 export function requireProjectDir(projectDir) {
   const dir = String(projectDir || '').trim()

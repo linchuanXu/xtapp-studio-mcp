@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { describePreviewReady, previewCommandWaitMs, requireProjectDir } from './previewReady.mjs'
+import { describePreviewReady, pluginClientName, previewCommandWaitMs, requireProjectDir } from './previewReady.mjs'
 
 test('run 必须带当前 worktree 绝对路径', () => {
   assert.throws(() => requireProjectDir(''), /projectDir/)
@@ -52,4 +52,11 @@ test('人读状态区分运行中、超时和页已打开', () => {
     connectedStatus: 'ready',
     previewUrl: 'https://example/preview',
   }).userStatus, 'page_open')
+})
+
+test('插件只上报宿主名，统一小写并去掉怪字符', () => {
+  assert.equal(pluginClientName({ name: 'claude-code', version: '2.1.0' }), 'claude-code')
+  assert.equal(pluginClientName({ name: 'Cursor-VSCode' }), 'cursor-vscode')
+  assert.equal(pluginClientName({ name: 'a<b>\nc' }), 'abc')
+  assert.equal(pluginClientName(undefined), '')
 })
