@@ -10,6 +10,8 @@ const sourceRoot = resolve(catalogSource)
 const outputRoot = join(root, 'catalog')
 const templateRoot = join(outputRoot, 'templates')
 const apps = []
+// 不再随插件分发的模板：文学报时正文 7.8 MB，单条工具结果会撑爆 stdio。
+const EXCLUDED = new Set(['literatureQuoteClock'])
 const textExtensions = /\.(lua|json|md|txt|tsv)$/i
 async function exportTextFiles(sourceDir, targetDir, prefix = '') {
   for (const entry of await readdir(sourceDir, { withFileTypes: true })) {
@@ -26,7 +28,7 @@ async function exportTextFiles(sourceDir, targetDir, prefix = '') {
   }
 }
 for (const entry of await readdir(sourceRoot, { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue
+  if (!entry.isDirectory() || EXCLUDED.has(entry.name)) continue
   const sourceDir = join(sourceRoot, entry.name)
   const manifestPath = join(sourceDir, 'manifest.json')
   if (!existsSync(manifestPath)) continue

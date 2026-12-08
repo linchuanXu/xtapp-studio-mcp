@@ -27684,7 +27684,8 @@ var require_dist = __commonJS({
 });
 
 // mcp/server.mjs
-import { cp, readFile as readFile5, readdir as readdir3, stat as stat3 } from "node:fs/promises";
+import { cp, mkdir as mkdir4, readFile as readFile5, readdir as readdir3, stat as stat3, writeFile as writeFile4 } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { existsSync } from "node:fs";
 import { dirname as dirname5, join as join5, resolve as resolve4 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
@@ -37484,7 +37485,7 @@ var StdioServerTransport = class {
 };
 
 // mcp/previewReady.mjs
-var PLUGIN_VERSION = "0.1.23";
+var PLUGIN_VERSION = "0.1.24";
 var PREVIEW_RUN_WAIT_MS = 3e4;
 var PREVIEW_QUICK_WAIT_MS = 1e4;
 function pluginClientName(clientInfo) {
@@ -38671,6 +38672,71 @@ function searchSections(content, query, keywords = "") {
   return markdownSections(content).map((section) => ({ section, score: sectionScore(section, needle, terms, words) })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || a.section.line - b.section.line);
 }
 
+// mcp/resultLimits.mjs
+var MAX_TEXT_CHARS = 256 * 1024;
+var MAX_STRUCTURED_CHARS = 64 * 1024;
+var MAX_INLINE_FILE_CHARS = 48 * 1024;
+var MAX_INLINE_FILES_TOTAL = 192 * 1024;
+function capText(text, max = MAX_TEXT_CHARS) {
+  const value = String(text ?? "");
+  if (value.length <= max) return value;
+  return `${value.slice(0, max)}
+\u2026 [truncated: ${value.length - max} more characters omitted to keep the tool result small]`;
+}
+function capStructured(details, max = MAX_STRUCTURED_CHARS) {
+  if (!details || typeof details !== "object") return details;
+  let json2;
+  try {
+    json2 = JSON.stringify(details);
+  } catch {
+    return { truncated: true };
+  }
+  if (json2.length <= max) return details;
+  const slim = {};
+  for (const [key, value] of Object.entries(details)) {
+    if (value === null || ["string", "number", "boolean"].includes(typeof value)) {
+      slim[key] = typeof value === "string" && value.length > 2048 ? `${value.slice(0, 2048)}\u2026` : value;
+    }
+  }
+  slim.truncated = true;
+  slim.truncatedNote = "Large fields were omitted from structuredContent; see the text content.";
+  return slim;
+}
+function budgetFiles(files, { perFile = MAX_INLINE_FILE_CHARS, total = MAX_INLINE_FILES_TOTAL, preferred = [] } = {}) {
+  const entries = Object.entries(files || {});
+  const rank = (path2) => {
+    const index = preferred.indexOf(path2);
+    return index === -1 ? preferred.length : index;
+  };
+  entries.sort(([a, av], [b, bv]) => rank(a) - rank(b) || String(av).length - String(bv).length || a.localeCompare(b));
+  const inline = {};
+  const omitted = [];
+  let used = 0;
+  for (const [path2, content] of entries) {
+    const text = String(content ?? "");
+    if (text.length > perFile || used + text.length > total) {
+      omitted.push({ path: path2, chars: text.length });
+      continue;
+    }
+    inline[path2] = text;
+    used += text.length;
+  }
+  omitted.sort((a, b) => a.path.localeCompare(b.path));
+  return { inline, omitted };
+}
+function fileIndex(files) {
+  return Object.entries(files || {}).map(([path2, content]) => ({ path: path2, chars: String(content ?? "").length })).sort((a, b) => a.path.localeCompare(b.path));
+}
+function parseImageDataUrl(dataUrl) {
+  const match = /^data:(image\/[A-Za-z0-9.+-]+);base64,(.+)$/s.exec(String(dataUrl || ""));
+  return match ? { mimeType: match[1], data: match[2] } : null;
+}
+function withoutDataUrl(screenshot) {
+  if (!screenshot || typeof screenshot !== "object") return screenshot;
+  const { dataUrl, ...rest } = screenshot;
+  return rest;
+}
+
 // mcp/server.mjs
 var ROOT = resolve4(dirname5(fileURLToPath2(import.meta.url)), "..");
 var STORE_DIR = process.env.XTAPP_CATALOG_SOURCE_DIR ? resolve4(process.env.XTAPP_CATALOG_SOURCE_DIR) : join5(ROOT, "catalog", "templates");
@@ -38684,8 +38750,8 @@ var EXPORT_WAIT_MS = 2e4;
 var server = new McpServer({ name: "xtapp-studio", version: PLUGIN_VERSION }, {
   instructions: "New apps use the latest XTApp Lua API 2.x (manifest.api is the newest 2.x version). API 2.x apps install only on devices running the Gancao (\u7518\u8349) firmware; say so when the user asks about installing. Use XTApp public contract knowledge before guessing APIs. If the user has not named a folder or app, quote this sentence in the language the user writes in and wait. English: Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. \u4E2D\u6587\uFF1A\u5728\u5F53\u524D\u6587\u4EF6\u5939\u65B0\u5EFA todo-list\uFF0C\u505A\u4E00\u6B3E\u80FD\u6DFB\u52A0\u3001\u5B8C\u6210\u3001\u5220\u9664\u7684\u5F85\u529E\u3002Classic \u7528\u65B9\u5411\u952E\u548C OK\uFF0CPro \u4E5F\u80FD\u70B9\u3002 After they say it, write ./todo-list (or the path they named). If the current directory is already an XTApp, use it. After project changes, call run_xtapp_preview with that folder's absolute path as projectDir, not the parent workspace. Open the exact previewUrl: Cursor must use its built-in browser MCP and keep that tab open; other hosts give the URL to the user. If a login page appears, stop and let the user sign in; do not fill credentials. Do not click the simulator DOM; use send_xtapp_preview_input and send_xtapp_preview_touch. Do not overwrite an unrelated Studio project; overwrite a named existing project only when the user explicitly asks, with overwriteProjectId on run_xtapp_preview. Sync never deletes images that exist only in Studio (uploaded or generated there); when the user asks to delete such an image, pass its key in deleteAssets on run_xtapp_preview. If a result lists images Studio kept and the user has not mentioned them, tell the user once; use pull_xtapp_studio_source to bring them into the worktree. Public store tools inspect and copy only the checked-in standard app templates. Those templates are API 2.x source and can be built on directly. Keep ctx.state (2.2 saves it automatically). Do not keep ev.state, ctx.longtask, ctx:save(), or matte. Every callback has a time budget (on_load 2000 ms, on_draw 1500 ms, others 1000 ms; device Lua is about 100x slower than a desktop), and going over it quits the app without saving. Call ctx.budget:extend() at the start of any work whose length is uncertain: AI search, Monte Carlo, simulation, offline settlement, level generation, bulk JSON or text layout, opening many font sizes the first time. Never compute in on_draw; on_leave and the lock screen cannot extend. Search knowledge for time budget. Every collection that grows with use (undo stacks, history, records, logs, chat, caches, generated content) needs a cap that drops the oldest entries; appending forever works on a desktop but crashes the device out of memory or loses the save after weeks of use. ctx.state holds only the current snapshot (board, progress, settings, scores), never undo stacks or history: keep undo in a local variable and persistent history in capped ctx.storage files."
 });
-function textResult(text, details = {}) {
-  return { content: [{ type: "text", text }], structuredContent: details };
+function textResult(text, details = {}, extraContent = []) {
+  return { content: [{ type: "text", text: capText(text) }, ...extraContent], structuredContent: capStructured(details) };
 }
 function safeAppId(value) {
   const id = String(value || "").trim();
@@ -38777,16 +38843,18 @@ server.registerTool("list_xtapp_store_apps", { description: "List public XTApp a
 });
 server.registerTool("get_xtapp_store_template", { description: "Inspect a public XTApp template: text sources plus an asset inventory without binary contents. The templates are API 2.x source; keep manifest.api at the newest 2.x.", inputSchema: { id: external_exports.string().min(1) } }, async ({ id }) => {
   const template = await templateFiles(id);
-  const payload = { id, files: template.files, assets: template.assets, note: TEMPLATE_GET_NOTE };
+  const { inline, omitted } = budgetFiles(template.files, { preferred: ["manifest.json", "main.lua", "app.lua", "README.md"] });
+  const omittedNote = omitted.length ? `${omitted.length} large text file(s) are listed in omittedFiles without contents; call copy_xtapp_store_template and read them locally.` : null;
+  const payload = { id, files: inline, omittedFiles: omitted, assets: template.assets, note: [TEMPLATE_GET_NOTE, omittedNote].filter(Boolean).join(" ") };
   return textResult(JSON.stringify(payload, null, 2), {
     id,
     fileCount: Object.keys(template.files).length,
-    files: template.files,
+    inlineFileCount: Object.keys(inline).length,
+    fileIndex: fileIndex(template.files),
     assetCount: template.assets.length,
-    assets: template.assets,
     sourceDir: template.dir,
     runnableCopy: "copy_xtapp_store_template",
-    note: TEMPLATE_GET_NOTE
+    note: payload.note
   });
 });
 server.registerTool("copy_xtapp_store_template", { description: "Copy a public XTApp template (the public catalog exports text sources only: lua/json/md/txt/tsv; binary assets are copied only when the template source has them, otherwise import them in Studio) into a new directory inside the explicitly selected project. The destination must not already exist. The templates are API 2.x source; keep manifest.api at the newest 2.x.", inputSchema: { id: external_exports.string().min(1), projectDir: external_exports.string().trim(), destination: external_exports.string().trim().optional() } }, async ({ id, projectDir, destination }) => {
@@ -39070,8 +39138,11 @@ server.registerTool("inspect_xtapp_preview_context", { description: `Inspect the
   if (context.status === "not_connected" || context.status === "no_project") return textResult(JSON.stringify(context), context);
   const needle = String(query).toLowerCase();
   const files = Object.fromEntries(Object.entries(context.files || {}).filter(([path2, content]) => !needle || path2.toLowerCase().includes(needle) || String(content).toLowerCase().includes(needle)));
-  const result = { projectId: context.projectId || null, manifest: context.manifest || null, files, logs: context.logs || [], diagnostics: context.diagnostics || [], updatedAt: context.updatedAt || null };
-  return textResult(JSON.stringify(result, null, 2), { ...result, fileCount: Object.keys(files).length });
+  const { inline, omitted } = budgetFiles(files, { preferred: ["manifest.json", "main.lua"] });
+  const logs = (context.logs || []).slice(-200);
+  const result = { projectId: context.projectId || null, manifest: context.manifest || null, files: inline, omittedFiles: omitted, logs, diagnostics: context.diagnostics || [], updatedAt: context.updatedAt || null };
+  if (omitted.length) result.note = "Large files are listed in omittedFiles without contents; read them from the local worktree or pass a narrower query.";
+  return textResult(JSON.stringify(result, null, 2), { projectId: result.projectId, manifest: result.manifest, fileIndex: fileIndex(files), omittedFiles: omitted, logs, diagnostics: result.diagnostics, updatedAt: result.updatedAt, fileCount: Object.keys(files).length });
 });
 server.registerTool("send_xtapp_preview_input", { description: `Send an X4 device key to the active Studio preview.${SESSION_NOTE}`, inputSchema: { key: external_exports.enum(["up", "down", "left", "right", "ok", "back"]), projectDir: optionalProjectDir } }, async ({ key, projectDir }) => {
   await selectToolSession(projectDir);
@@ -39100,8 +39171,17 @@ server.registerTool("capture_xtapp_preview", { description: `Capture the current
   await selectToolSession(projectDir);
   const command = await awaitCommand("/preview/capture", {});
   const screenshot = command.screenshot?.dataUrl ? command.screenshot : await bridgeRequest("/preview/screenshot", {}, "GET");
-  const result = { ...command, screenshot };
-  return textResult(JSON.stringify(result), result);
+  const image = parseImageDataUrl(screenshot?.dataUrl);
+  let savedPath = null;
+  if (image) {
+    const dir = join5(tmpdir(), "xtapp-preview-captures");
+    await mkdir4(dir, { recursive: true });
+    savedPath = join5(dir, `capture-${Date.now()}.png`);
+    await writeFile4(savedPath, Buffer.from(image.data, "base64"));
+  }
+  const inlineImage = image && image.data.length <= MAX_TEXT_CHARS * 2 ? [{ type: "image", data: image.data, mimeType: image.mimeType }] : [];
+  const result = { ...command, screenshot: withoutDataUrl(screenshot), savedPath, imageInline: inlineImage.length > 0 };
+  return textResult(JSON.stringify(result), result, inlineImage);
 });
 server.registerTool("stop_xtapp_preview", { description: `Stop the active Studio preview runtime.${SESSION_NOTE}`, inputSchema: { projectDir: optionalProjectDir } }, async ({ projectDir } = {}) => {
   await selectToolSession(projectDir);

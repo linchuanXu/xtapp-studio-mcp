@@ -1,4 +1,5 @@
-import { cp, readFile, readdir, stat } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,6 +19,7 @@ import { appFileBytes, deleteAppFile, listAppFiles, readAppFile, writeAppFile } 
 import { resolveStudioOrigin } from './regionConfig.mjs'
 import { readStoreTemplate, TEMPLATE_GET_NOTE, TEMPLATE_COPY_NOTE } from './storeTemplate.mjs'
 import { searchSections } from './knowledgeSearch.mjs'
+import { budgetFiles, capStructured, capText, fileIndex, parseImageDataUrl, withoutDataUrl, MAX_TEXT_CHARS } from './resultLimits.mjs'
 import {
   classifyPreviewBridgeError,
   describeSourceSync,
@@ -41,8 +43,9 @@ const server = new McpServer({ name: 'xtapp-studio', version: PLUGIN_VERSION }, 
   instructions: 'New apps use the latest XTApp Lua API 2.x (manifest.api is the newest 2.x version). API 2.x apps install only on devices running the Gancao (甘草) firmware; say so when the user asks about installing. Use XTApp public contract knowledge before guessing APIs. If the user has not named a folder or app, quote this sentence in the language the user writes in and wait. English: Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. 中文：在当前文件夹新建 todo-list，做一款能添加、完成、删除的待办。Classic 用方向键和 OK，Pro 也能点。 After they say it, write ./todo-list (or the path they named). If the current directory is already an XTApp, use it. After project changes, call run_xtapp_preview with that folder\'s absolute path as projectDir, not the parent workspace. Open the exact previewUrl: Cursor must use its built-in browser MCP and keep that tab open; other hosts give the URL to the user. If a login page appears, stop and let the user sign in; do not fill credentials. Do not click the simulator DOM; use send_xtapp_preview_input and send_xtapp_preview_touch. Do not overwrite an unrelated Studio project; overwrite a named existing project only when the user explicitly asks, with overwriteProjectId on run_xtapp_preview. Sync never deletes images that exist only in Studio (uploaded or generated there); when the user asks to delete such an image, pass its key in deleteAssets on run_xtapp_preview. If a result lists images Studio kept and the user has not mentioned them, tell the user once; use pull_xtapp_studio_source to bring them into the worktree. Public store tools inspect and copy only the checked-in standard app templates. Those templates are API 2.x source and can be built on directly. Keep ctx.state (2.2 saves it automatically). Do not keep ev.state, ctx.longtask, ctx:save(), or matte. Every callback has a time budget (on_load 2000 ms, on_draw 1500 ms, others 1000 ms; device Lua is about 100x slower than a desktop), and going over it quits the app without saving. Call ctx.budget:extend() at the start of any work whose length is uncertain: AI search, Monte Carlo, simulation, offline settlement, level generation, bulk JSON or text layout, opening many font sizes the first time. Never compute in on_draw; on_leave and the lock screen cannot extend. Search knowledge for time budget. Every collection that grows with use (undo stacks, history, records, logs, chat, caches, generated content) needs a cap that drops the oldest entries; appending forever works on a desktop but crashes the device out of memory or loses the save after weeks of use. ctx.state holds only the current snapshot (board, progress, settings, scores), never undo stacks or history: keep undo in a local variable and persistent history in capped ctx.storage files.'
 })
 
-function textResult(text, details = {}) {
-  return { content: [{ type: 'text', text }], structuredContent: details }
+// 每条结果都限长：stdio 一行过大会让宿主断开插件。
+function textResult(text, details = {}, extraContent = []) {
+  return { content: [{ type: 'text', text: capText(text) }, ...extraContent], structuredContent: capStructured(details) }
 }
 
 function safeAppId(value) {
@@ -145,16 +148,19 @@ server.registerTool('list_xtapp_store_apps', { description: 'List public XTApp a
 
 server.registerTool('get_xtapp_store_template', { description: 'Inspect a public XTApp template: text sources plus an asset inventory without binary contents. The templates are API 2.x source; keep manifest.api at the newest 2.x.', inputSchema: { id: z.string().min(1) } }, async ({ id }) => {
   const template = await templateFiles(id)
-  const payload = { id, files: template.files, assets: template.assets, note: TEMPLATE_GET_NOTE }
+  // 大模板（如 7.8 MB 的语录钟）只内联入口和小文件，其余给路径，复制后本地读。
+  const { inline, omitted } = budgetFiles(template.files, { preferred: ['manifest.json', 'main.lua', 'app.lua', 'README.md'] })
+  const omittedNote = omitted.length ? `${omitted.length} large text file(s) are listed in omittedFiles without contents; call copy_xtapp_store_template and read them locally.` : null
+  const payload = { id, files: inline, omittedFiles: omitted, assets: template.assets, note: [TEMPLATE_GET_NOTE, omittedNote].filter(Boolean).join(' ') }
   return textResult(JSON.stringify(payload, null, 2), {
     id,
     fileCount: Object.keys(template.files).length,
-    files: template.files,
+    inlineFileCount: Object.keys(inline).length,
+    fileIndex: fileIndex(template.files),
     assetCount: template.assets.length,
-    assets: template.assets,
     sourceDir: template.dir,
     runnableCopy: 'copy_xtapp_store_template',
-    note: TEMPLATE_GET_NOTE,
+    note: payload.note,
   })
 })
 
@@ -479,8 +485,12 @@ server.registerTool('inspect_xtapp_preview_context', { description: `Inspect the
   if (context.status === 'not_connected' || context.status === 'no_project') return textResult(JSON.stringify(context), context)
   const needle = String(query).toLowerCase()
   const files = Object.fromEntries(Object.entries(context.files || {}).filter(([path, content]) => !needle || path.toLowerCase().includes(needle) || String(content).toLowerCase().includes(needle)))
-  const result = { projectId: context.projectId || null, manifest: context.manifest || null, files, logs: context.logs || [], diagnostics: context.diagnostics || [], updatedAt: context.updatedAt || null }
-  return textResult(JSON.stringify(result, null, 2), { ...result, fileCount: Object.keys(files).length })
+  const { inline, omitted } = budgetFiles(files, { preferred: ['manifest.json', 'main.lua'] })
+  const logs = (context.logs || []).slice(-200)
+  const result = { projectId: context.projectId || null, manifest: context.manifest || null, files: inline, omittedFiles: omitted, logs, diagnostics: context.diagnostics || [], updatedAt: context.updatedAt || null }
+  if (omitted.length) result.note = 'Large files are listed in omittedFiles without contents; read them from the local worktree or pass a narrower query.'
+  // structuredContent 不再重复文件正文。
+  return textResult(JSON.stringify(result, null, 2), { projectId: result.projectId, manifest: result.manifest, fileIndex: fileIndex(files), omittedFiles: omitted, logs, diagnostics: result.diagnostics, updatedAt: result.updatedAt, fileCount: Object.keys(files).length })
 })
 
 server.registerTool('send_xtapp_preview_input', { description: `Send an X4 device key to the active Studio preview.${SESSION_NOTE}`, inputSchema: { key: z.enum(['up', 'down', 'left', 'right', 'ok', 'back']), projectDir: optionalProjectDir } }, async ({ key, projectDir }) => {
@@ -516,8 +526,18 @@ server.registerTool('capture_xtapp_preview', { description: `Capture the current
   const screenshot = command.screenshot?.dataUrl
     ? command.screenshot
     : await bridgeRequest('/preview/screenshot', {}, 'GET')
-  const result = { ...command, screenshot }
-  return textResult(JSON.stringify(result), result)
+  // 截图走 image 块并存成本地 PNG；text 和 structuredContent 都不带 base64。
+  const image = parseImageDataUrl(screenshot?.dataUrl)
+  let savedPath = null
+  if (image) {
+    const dir = join(tmpdir(), 'xtapp-preview-captures')
+    await mkdir(dir, { recursive: true })
+    savedPath = join(dir, `capture-${Date.now()}.png`)
+    await writeFile(savedPath, Buffer.from(image.data, 'base64'))
+  }
+  const inlineImage = image && image.data.length <= MAX_TEXT_CHARS * 2 ? [{ type: 'image', data: image.data, mimeType: image.mimeType }] : []
+  const result = { ...command, screenshot: withoutDataUrl(screenshot), savedPath, imageInline: inlineImage.length > 0 }
+  return textResult(JSON.stringify(result), result, inlineImage)
 })
 
 server.registerTool('stop_xtapp_preview', { description: `Stop the active Studio preview runtime.${SESSION_NOTE}`, inputSchema: { projectDir: optionalProjectDir } }, async ({ projectDir } = {}) => {
