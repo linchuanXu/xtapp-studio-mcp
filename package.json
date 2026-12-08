@@ -1,6 +1,6 @@
 {
   "name": "xtapp-studio-mcp",
-  "version": "0.1.22",
+  "version": "0.1.23",
   "license": "MIT",
   "engines": {
     "node": ">=18"
