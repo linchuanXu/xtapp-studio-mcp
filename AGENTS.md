@@ -102,8 +102,11 @@ projects.
 
 ### 2. Write a minimum app
 
-Write it against the latest Lua API 2.x (`manifest.api` is the newest
-2.x version). Search the public contract before editing; the search
+Write it against Lua API 2.x with `manifest.api` at the version Studio
+recommends (currently 2.41, the newest the shipped device firmware
+supports). Raise it only when the app uses an API that needs a newer
+version, and tell the user the shipped firmware may not support it yet.
+Search the public contract before editing; the search
 returns 2.x by default. Do not invent APIs. The
 smoke example is a todo list that can add, complete, and delete tasks.
 Classic must work with `up/down/left/right/ok/back`. Pro also supports

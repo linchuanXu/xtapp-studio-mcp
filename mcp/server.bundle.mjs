@@ -27684,7 +27684,7 @@ var require_dist = __commonJS({
 });
 
 // mcp/server.mjs
-import { cp, mkdir as mkdir5, readFile as readFile6, readdir as readdir3, stat as stat4, writeFile as writeFile5 } from "node:fs/promises";
+import { cp, mkdir as mkdir5, readFile as readFile6, readdir as readdir3, stat as stat4, writeFile as writeFile6 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
 import { existsSync } from "node:fs";
 import { dirname as dirname5, join as join6, resolve as resolve5 } from "node:path";
@@ -37485,7 +37485,7 @@ var StdioServerTransport = class {
 };
 
 // mcp/previewReady.mjs
-var PLUGIN_VERSION = "0.1.25";
+var PLUGIN_VERSION = "0.1.26";
 var PREVIEW_RUN_WAIT_MS = 3e4;
 var PREVIEW_QUICK_WAIT_MS = 1e4;
 function pluginClientName(clientInfo) {
@@ -38543,12 +38543,14 @@ function resolveStudioOrigin({
 }
 
 // mcp/storeTemplate.mjs
-import { readdir as readdir2, readFile as readFile4, stat as stat2 } from "node:fs/promises";
+import { readdir as readdir2, readFile as readFile4, stat as stat2, writeFile as writeFile4 } from "node:fs/promises";
 import { join as join4, sep as sep2 } from "node:path";
+var RECOMMENDED_API = "2.41";
+var API_VERSION_NOTE = `Set manifest.api to the version Studio recommends, currently ${RECOMMENDED_API} (the newest the shipped device firmware supports). Raise it only when the app uses an API that needs a newer version, and then tell the user the shipped firmware may not support it yet: the app may not install, and store review refuses it until the firmware update ships.`;
 var TEXT_FILE2 = /\.(lua|json|md|txt|tsv)$/i;
 var BINARY_FILE = /\.(xic|png|jpe?g|webp)$/i;
-var TEMPLATE_GET_NOTE = "Above are the text sources and the asset inventory (no binary contents). The templates are API 2.x source; build on them directly and keep manifest.api at the newest 2.x.";
-var TEMPLATE_COPY_NOTE = "The public catalog exports text sources only; import missing image/XIC assets in Studio. The templates are API 2.x source; keep manifest.api at the newest 2.x.";
+var TEMPLATE_GET_NOTE = "Above are the text sources and the asset inventory (no binary contents). The templates are API 2.x source; build on them directly. " + API_VERSION_NOTE;
+var TEMPLATE_COPY_NOTE = `The public catalog exports text sources only; import missing image/XIC assets in Studio. The templates are API 2.x source; the copied manifest.api is set to ${RECOMMENDED_API}. ${API_VERSION_NOTE}`;
 function posixRelative(prefix, name) {
   return [prefix, name].filter(Boolean).join("/").split(sep2).join("/");
 }
@@ -38580,6 +38582,21 @@ async function readStoreTemplate(dir) {
   } catch {
   }
   return { dir, files, assets, api };
+}
+async function pinTemplateApi(dir, api = RECOMMENDED_API) {
+  const path2 = join4(dir, "manifest.json");
+  let manifest;
+  try {
+    manifest = JSON.parse(await readFile4(path2, "utf8"));
+  } catch {
+    return null;
+  }
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) return null;
+  if (manifest.api === api) return api;
+  manifest.api = api;
+  await writeFile4(path2, `${JSON.stringify(manifest, null, 2)}
+`);
+  return api;
 }
 
 // mcp/knowledgeSearch.mjs
@@ -38675,7 +38692,7 @@ function searchSections(content, query, keywords = "") {
 }
 
 // mcp/storeTools.mjs
-import { mkdir as mkdir4, readFile as readFile5, stat as stat3, writeFile as writeFile4 } from "node:fs/promises";
+import { mkdir as mkdir4, readFile as readFile5, stat as stat3, writeFile as writeFile5 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, isAbsolute as isAbsolute2, join as join5, resolve as resolve4 } from "node:path";
 var STUDIO_COMMAND_WAIT_MS = 12e4;
@@ -38724,7 +38741,7 @@ async function extractImages(value, { dir = join5(tmpdir(), "xtapp-store-media")
       await mkdir4(dir, { recursive: true });
       const ext = match[1] === "image/jpeg" ? "jpg" : match[1].split("/")[1];
       const savedPath = join5(dir, `${label}-${name}-${Date.now()}-${index++}.${ext}`);
-      await writeFile4(savedPath, Buffer.from(match[2], "base64"));
+      await writeFile5(savedPath, Buffer.from(match[2], "base64"));
       if (match[2].length <= INLINE_IMAGE_MAX_CHARS) images.push({ type: "image", data: match[2], mimeType: match[1] });
       return { savedPath };
     }
@@ -38890,7 +38907,7 @@ var lastPushed = /* @__PURE__ */ new Map();
 var STUDIO_COMMAND_WAIT_MS2 = 1e4;
 var EXPORT_WAIT_MS = 2e4;
 var server = new McpServer({ name: "xtapp-studio", version: PLUGIN_VERSION }, {
-  instructions: "New apps use the latest XTApp Lua API 2.x (manifest.api is the newest 2.x version). API 2.x apps install only on devices running the Gancao (\u7518\u8349) firmware; say so when the user asks about installing. Use XTApp public contract knowledge before guessing APIs. If the user has not named a folder or app, quote this sentence in the language the user writes in and wait. English: Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. \u4E2D\u6587\uFF1A\u5728\u5F53\u524D\u6587\u4EF6\u5939\u65B0\u5EFA todo-list\uFF0C\u505A\u4E00\u6B3E\u80FD\u6DFB\u52A0\u3001\u5B8C\u6210\u3001\u5220\u9664\u7684\u5F85\u529E\u3002Classic \u7528\u65B9\u5411\u952E\u548C OK\uFF0CPro \u4E5F\u80FD\u70B9\u3002 After they say it, write ./todo-list (or the path they named). If the current directory is already an XTApp, use it. After project changes, call run_xtapp_preview with that folder's absolute path as projectDir, not the parent workspace. Open the exact previewUrl: Cursor must use its built-in browser MCP and keep that tab open; other hosts give the URL to the user. If a login page appears, stop and let the user sign in; do not fill credentials. Do not click the simulator DOM; use send_xtapp_preview_input and send_xtapp_preview_touch. Do not overwrite an unrelated Studio project; overwrite a named existing project only when the user explicitly asks, with overwriteProjectId on run_xtapp_preview. Sync never deletes images that exist only in Studio (uploaded or generated there); when the user asks to delete such an image, pass its key in deleteAssets on run_xtapp_preview. If a result lists images Studio kept and the user has not mentioned them, tell the user once; use pull_xtapp_studio_source to bring them into the worktree. Public store tools inspect and copy only the checked-in standard app templates. Those templates are API 2.x source and can be built on directly. Keep ctx.state (2.2 saves it automatically). Do not keep ev.state, ctx.longtask, ctx:save(), or matte. Every callback has a time budget (on_load 10000 ms, on_draw and others 5000 ms, on_leave 3000 ms (older firmware: 2000/1500/1000); device Lua is about 100x slower than a desktop), and going over it quits the app without saving. Call ctx.budget:extend() at the start of any work whose length is uncertain: AI search, Monte Carlo, simulation, offline settlement, level generation, bulk JSON or text layout, opening many font sizes the first time. Never compute in on_draw; on_leave and the lock screen cannot extend. Search knowledge for time budget. Every collection that grows with use (undo stacks, history, records, logs, chat, caches, generated content) needs a cap that drops the oldest entries; appending forever works on a desktop but crashes the device out of memory or loses the save after weeks of use. ctx.state holds only the current snapshot (board, progress, settings, scores), never undo stacks or history: keep undo in a local variable and persistent history in capped ctx.storage files. To publish: preview \u2192 xtapp_store_listing \u2192 xtapp_store_media \u2192 push_xtapp_to_device for the user to test on their device \u2192 submit_xtapp_for_review (only after the user agrees; always goes through store review) \u2192 xtapp_store_manage status."
+  instructions: `New apps use XTApp Lua API 2.x. ${API_VERSION_NOTE} API 2.x apps install only on devices running the Gancao (\u7518\u8349) firmware; say so when the user asks about installing. Use XTApp public contract knowledge before guessing APIs. If the user has not named a folder or app, quote this sentence in the language the user writes in and wait. English: Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. \u4E2D\u6587\uFF1A\u5728\u5F53\u524D\u6587\u4EF6\u5939\u65B0\u5EFA todo-list\uFF0C\u505A\u4E00\u6B3E\u80FD\u6DFB\u52A0\u3001\u5B8C\u6210\u3001\u5220\u9664\u7684\u5F85\u529E\u3002Classic \u7528\u65B9\u5411\u952E\u548C OK\uFF0CPro \u4E5F\u80FD\u70B9\u3002 After they say it, write ./todo-list (or the path they named). If the current directory is already an XTApp, use it. After project changes, call run_xtapp_preview with that folder's absolute path as projectDir, not the parent workspace. Open the exact previewUrl: Cursor must use its built-in browser MCP and keep that tab open; other hosts give the URL to the user. If a login page appears, stop and let the user sign in; do not fill credentials. Do not click the simulator DOM; use send_xtapp_preview_input and send_xtapp_preview_touch. Do not overwrite an unrelated Studio project; overwrite a named existing project only when the user explicitly asks, with overwriteProjectId on run_xtapp_preview. Sync never deletes images that exist only in Studio (uploaded or generated there); when the user asks to delete such an image, pass its key in deleteAssets on run_xtapp_preview. If a result lists images Studio kept and the user has not mentioned them, tell the user once; use pull_xtapp_studio_source to bring them into the worktree. Public store tools inspect and copy only the checked-in standard app templates. Those templates are API 2.x source and can be built on directly. Keep ctx.state (2.2 saves it automatically). Do not keep ev.state, ctx.longtask, ctx:save(), or matte. Every callback has a time budget (on_load 10000 ms, on_draw and others 5000 ms, on_leave 3000 ms (older firmware: 2000/1500/1000); device Lua is about 100x slower than a desktop), and going over it quits the app without saving. Call ctx.budget:extend() at the start of any work whose length is uncertain: AI search, Monte Carlo, simulation, offline settlement, level generation, bulk JSON or text layout, opening many font sizes the first time. Never compute in on_draw; on_leave and the lock screen cannot extend. Search knowledge for time budget. Every collection that grows with use (undo stacks, history, records, logs, chat, caches, generated content) needs a cap that drops the oldest entries; appending forever works on a desktop but crashes the device out of memory or loses the save after weeks of use. ctx.state holds only the current snapshot (board, progress, settings, scores), never undo stacks or history: keep undo in a local variable and persistent history in capped ctx.storage files. To publish: preview \u2192 xtapp_store_listing \u2192 xtapp_store_media \u2192 push_xtapp_to_device for the user to test on their device \u2192 submit_xtapp_for_review (only after the user agrees; always goes through store review) \u2192 xtapp_store_manage status.`
 });
 function textResult(text, details = {}, extraContent = []) {
   return { content: [{ type: "text", text: capText(text) }, ...extraContent], structuredContent: capStructured(details) };
@@ -38983,7 +39000,7 @@ server.registerTool("list_xtapp_store_apps", { description: "List public XTApp a
   const filtered = query ? apps.filter((app) => JSON.stringify(app).toLowerCase().includes(query.toLowerCase())) : apps;
   return textResult(JSON.stringify(filtered, null, 2), { count: filtered.length, apps: filtered, catalogIndexPresent: existsSync(CATALOG_INDEX), templateDirPresent: existsSync(STORE_DIR) });
 });
-server.registerTool("get_xtapp_store_template", { description: "Inspect a public XTApp template: text sources plus an asset inventory without binary contents. The templates are API 2.x source; keep manifest.api at the newest 2.x.", inputSchema: { id: external_exports.string().min(1) } }, async ({ id }) => {
+server.registerTool("get_xtapp_store_template", { description: "Inspect a public XTApp template: text sources plus an asset inventory without binary contents. The templates are API 2.x source. " + API_VERSION_NOTE, inputSchema: { id: external_exports.string().min(1) } }, async ({ id }) => {
   const template = await templateFiles(id);
   const { inline, omitted } = budgetFiles(template.files, { preferred: ["manifest.json", "main.lua", "app.lua", "README.md"] });
   const omittedNote = omitted.length ? `${omitted.length} large text file(s) are listed in omittedFiles without contents; call copy_xtapp_store_template and read them locally.` : null;
@@ -38999,7 +39016,7 @@ server.registerTool("get_xtapp_store_template", { description: "Inspect a public
     note: payload.note
   });
 });
-server.registerTool("copy_xtapp_store_template", { description: "Copy a public XTApp template (the public catalog exports text sources only: lua/json/md/txt/tsv; binary assets are copied only when the template source has them, otherwise import them in Studio) into a new directory inside the explicitly selected project. The destination must not already exist. The templates are API 2.x source; keep manifest.api at the newest 2.x.", inputSchema: { id: external_exports.string().min(1), projectDir: external_exports.string().trim(), destination: external_exports.string().trim().optional() } }, async ({ id, projectDir, destination }) => {
+server.registerTool("copy_xtapp_store_template", { description: "Copy a public XTApp template (the public catalog exports text sources only: lua/json/md/txt/tsv; binary assets are copied only when the template source has them, otherwise import them in Studio) into a new directory inside the explicitly selected project. The destination must not already exist. The templates are API 2.x source. " + API_VERSION_NOTE, inputSchema: { id: external_exports.string().min(1), projectDir: external_exports.string().trim(), destination: external_exports.string().trim().optional() } }, async ({ id, projectDir, destination }) => {
   const template = await templateFiles(id);
   const base = await resolveProjectDir(requireProjectDir(projectDir));
   const relativeDestination = String(destination || `templates/${safeAppId(id)}`).trim();
@@ -39008,7 +39025,8 @@ server.registerTool("copy_xtapp_store_template", { description: "Copy a public X
   if (!isInsideRoot(base, target, process.platform, { allowRoot: false })) throw new Error("Template destination escapes the project directory");
   if (existsSync(target)) throw new Error(`Template destination already exists; choose another directory to avoid overwriting: ${relativeDestination}`);
   await cp(template.dir, target, { recursive: true, force: false, errorOnExist: true });
-  return textResult(`Copied public template ${id} to ${relativeDestination}. ${TEMPLATE_COPY_NOTE}`, { id, destination: target, sourceDir: template.dir, api: template.api || null, note: TEMPLATE_COPY_NOTE });
+  const api = await pinTemplateApi(target, RECOMMENDED_API);
+  return textResult(`Copied public template ${id} to ${relativeDestination}. ${TEMPLATE_COPY_NOTE}`, { id, destination: target, sourceDir: template.dir, api: api || template.api || null, templateApi: template.api || null, note: TEMPLATE_COPY_NOTE });
 });
 var previewSession = "";
 var projectSelected = false;
@@ -39319,7 +39337,7 @@ server.registerTool("capture_xtapp_preview", { description: `Capture the current
     const dir = join6(tmpdir2(), "xtapp-preview-captures");
     await mkdir5(dir, { recursive: true });
     savedPath = join6(dir, `capture-${Date.now()}.png`);
-    await writeFile5(savedPath, Buffer.from(image.data, "base64"));
+    await writeFile6(savedPath, Buffer.from(image.data, "base64"));
   }
   const inlineImage = image && image.data.length <= MAX_TEXT_CHARS * 2 ? [{ type: "image", data: image.data, mimeType: image.mimeType }] : [];
   const result = { ...command, screenshot: withoutDataUrl(screenshot), savedPath, imageInline: inlineImage.length > 0 };
