@@ -10,11 +10,11 @@ rest from `AGENTS.md`. Do not make the user paste a long instruction.
 
 中文：
 
-> 在当前文件夹新建 todo-list，做一款能添加、完成、删除的待办。Classic 用方向键和 OK，Pro 也能点。
+> 在当前文件夹新建 todo-list，做一款能添加、完成、删除的待办。Classic 用方向键和 OK，Pro 也能点，X6 只能点、有返回键。
 
 English:
 
-> Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch.
+> Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. X6 is touch only, with a back key.
 
 ## Install as MCP
 

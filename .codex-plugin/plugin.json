@@ -1,6 +1,6 @@
 {
   "name": "xtapp-studio-mcp",
-  "version": "0.1.26",
+  "version": "0.1.27",
   "description": "XTApp Studio MCP: Lua contract knowledge, public app templates, and a live Studio preview for any MCP host.",
   "author": {
     "name": "XTApp AI Studio"
@@ -20,7 +20,7 @@
       "Classic and Pro validation"
     ],
     "defaultPrompt": [
-      "Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch.",
+      "Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. X6 is touch only, with a back key.",
       "Search the XTApp Lua contract for this feature.",
       "Find a public XTApp app I can use as a template."
     ]

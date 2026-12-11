@@ -13,7 +13,11 @@ export const LOCAL_IMAGE_MAX_BYTES = 4 * 1024 * 1024
 // 不超过这么大的生成图直接作为图片块回给模型看，更大的只存本地。
 export const INLINE_IMAGE_MAX_CHARS = 1_500_000
 
-export const DEVICE_MODELS = ['x4_pro', 'x4_classic', 'x4_neo']
+// 机型：与 Studio 开放机型（XTAPP_V2_OPEN_DEVICES）一致，国内外包相同。x6 的云端型号码是 ESP32S31_X6；
+// 某地区还没开放 X6 时，商店资料勾不上（Studio 按本地区型号表拒），送审也会被 Proxy 去掉。
+export const DEVICE_MODELS = ['x4_pro', 'x4_classic', 'x4_neo', 'x6']
+// 商店详情图收这几款的画面，顺序 Pro → Classic → X6。
+export const SCREENSHOT_DEVICE_MODELS = ['x4_pro', 'x4_classic', 'x6']
 export const STORE_CATEGORIES_NOTE = 'Store categories (pick one id): makeityours, cozycorner, explore, simulation, stories, learning, everydayessentials. xtapp_store_listing get returns the live list.'
 export const CONFIRM_NOTE = 'This changes what users see in the store. Ask the user first and pass confirm: true only after they agree.'
 
@@ -164,7 +168,11 @@ export async function versionNote(projectDir, result = {}) {
 export function nextStepHint(action, result = {}) {
   if (action === 'store_get' && result.missingForSubmit?.length) return `Before submit_xtapp_for_review, fill: ${result.missingForSubmit.join(', ')}.`
   if (action === 'device_push') return 'Ask the user to open the app from Pushed Apps on the device and check it. Do not operate the device for them.'
-  if (action === 'submit') return 'Submitted for review. Track it with xtapp_store_manage action=status; the store shows it only after review passes.'
+  if (action === 'submit') {
+    const notices = Array.isArray(result.notices) ? result.notices.filter(Boolean) : []
+    const told = notices.length ? ` Tell the user these store notices word for word: ${notices.join(' / ')}` : ''
+    return `Submitted for review. Track it with xtapp_store_manage action=status; the store shows it only after review passes.${told}`
+  }
   if (action === 'snapshot_restore') return 'Call pull_xtapp_studio_source with overwrite: true to bring the restored source back to the worktree.'
   return ''
 }

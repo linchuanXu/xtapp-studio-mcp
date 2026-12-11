@@ -10,8 +10,10 @@ import {
 
 const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
-test('机型与 Studio 开放机型一致', () => {
-  assert.deepEqual(DEVICE_MODELS, ['x4_pro', 'x4_classic', 'x4_neo'])
+test('机型与 Studio 开放机型一致：国内外都有 x6；送审提示原样转给作者', () => {
+  assert.deepEqual(DEVICE_MODELS, ['x4_pro', 'x4_classic', 'x4_neo', 'x6'])
+  assert.match(nextStepHint('submit', { notices: ['X6 正式固件只到 2.40，已去掉；要支持就把 api 改到 2.40'] }), /X6 正式固件只到 2\.40/)
+  assert.doesNotMatch(nextStepHint('submit', { notices: [] }), /notices/)
 })
 
 test('studioCommand：走 /preview/studio，成功取页面结果，失败带上 code', async () => {
