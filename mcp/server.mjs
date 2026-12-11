@@ -19,6 +19,10 @@ import { appFileBytes, deleteAppFile, listAppFiles, readAppFile, writeAppFile } 
 import { resolveStudioOrigin } from './regionConfig.mjs'
 import { readStoreTemplate, TEMPLATE_GET_NOTE, TEMPLATE_COPY_NOTE } from './storeTemplate.mjs'
 import { searchSections } from './knowledgeSearch.mjs'
+import {
+  CONFIRM_NOTE, DEVICE_MODELS, STORE_CATEGORIES_NOTE, STUDIO_COMMAND_WAIT_MS as STORE_COMMAND_WAIT_MS, StudioToolError,
+  deviceArgs, extractImages, listingArgs, manageArgs, mediaArgs, nextStepHint, snapshotArgs, studioCommand, submitArgs, versionNote,
+} from './storeTools.mjs'
 import { budgetFiles, capStructured, capText, fileIndex, parseImageDataUrl, withoutDataUrl, MAX_TEXT_CHARS } from './resultLimits.mjs'
 import {
   classifyPreviewBridgeError,
@@ -40,7 +44,7 @@ const STUDIO_COMMAND_WAIT_MS = 10_000
 const EXPORT_WAIT_MS = 20_000
 
 const server = new McpServer({ name: 'xtapp-studio', version: PLUGIN_VERSION }, {
-  instructions: 'New apps use the latest XTApp Lua API 2.x (manifest.api is the newest 2.x version). API 2.x apps install only on devices running the Gancao (甘草) firmware; say so when the user asks about installing. Use XTApp public contract knowledge before guessing APIs. If the user has not named a folder or app, quote this sentence in the language the user writes in and wait. English: Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. 中文：在当前文件夹新建 todo-list，做一款能添加、完成、删除的待办。Classic 用方向键和 OK，Pro 也能点。 After they say it, write ./todo-list (or the path they named). If the current directory is already an XTApp, use it. After project changes, call run_xtapp_preview with that folder\'s absolute path as projectDir, not the parent workspace. Open the exact previewUrl: Cursor must use its built-in browser MCP and keep that tab open; other hosts give the URL to the user. If a login page appears, stop and let the user sign in; do not fill credentials. Do not click the simulator DOM; use send_xtapp_preview_input and send_xtapp_preview_touch. Do not overwrite an unrelated Studio project; overwrite a named existing project only when the user explicitly asks, with overwriteProjectId on run_xtapp_preview. Sync never deletes images that exist only in Studio (uploaded or generated there); when the user asks to delete such an image, pass its key in deleteAssets on run_xtapp_preview. If a result lists images Studio kept and the user has not mentioned them, tell the user once; use pull_xtapp_studio_source to bring them into the worktree. Public store tools inspect and copy only the checked-in standard app templates. Those templates are API 2.x source and can be built on directly. Keep ctx.state (2.2 saves it automatically). Do not keep ev.state, ctx.longtask, ctx:save(), or matte. Every callback has a time budget (on_load 2000 ms, on_draw 1500 ms, others 1000 ms; device Lua is about 100x slower than a desktop), and going over it quits the app without saving. Call ctx.budget:extend() at the start of any work whose length is uncertain: AI search, Monte Carlo, simulation, offline settlement, level generation, bulk JSON or text layout, opening many font sizes the first time. Never compute in on_draw; on_leave and the lock screen cannot extend. Search knowledge for time budget. Every collection that grows with use (undo stacks, history, records, logs, chat, caches, generated content) needs a cap that drops the oldest entries; appending forever works on a desktop but crashes the device out of memory or loses the save after weeks of use. ctx.state holds only the current snapshot (board, progress, settings, scores), never undo stacks or history: keep undo in a local variable and persistent history in capped ctx.storage files.'
+  instructions: 'New apps use the latest XTApp Lua API 2.x (manifest.api is the newest 2.x version). API 2.x apps install only on devices running the Gancao (甘草) firmware; say so when the user asks about installing. Use XTApp public contract knowledge before guessing APIs. If the user has not named a folder or app, quote this sentence in the language the user writes in and wait. English: Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. 中文：在当前文件夹新建 todo-list，做一款能添加、完成、删除的待办。Classic 用方向键和 OK，Pro 也能点。 After they say it, write ./todo-list (or the path they named). If the current directory is already an XTApp, use it. After project changes, call run_xtapp_preview with that folder\'s absolute path as projectDir, not the parent workspace. Open the exact previewUrl: Cursor must use its built-in browser MCP and keep that tab open; other hosts give the URL to the user. If a login page appears, stop and let the user sign in; do not fill credentials. Do not click the simulator DOM; use send_xtapp_preview_input and send_xtapp_preview_touch. Do not overwrite an unrelated Studio project; overwrite a named existing project only when the user explicitly asks, with overwriteProjectId on run_xtapp_preview. Sync never deletes images that exist only in Studio (uploaded or generated there); when the user asks to delete such an image, pass its key in deleteAssets on run_xtapp_preview. If a result lists images Studio kept and the user has not mentioned them, tell the user once; use pull_xtapp_studio_source to bring them into the worktree. Public store tools inspect and copy only the checked-in standard app templates. Those templates are API 2.x source and can be built on directly. Keep ctx.state (2.2 saves it automatically). Do not keep ev.state, ctx.longtask, ctx:save(), or matte. Every callback has a time budget (on_load 10000 ms, on_draw and others 5000 ms, on_leave 3000 ms (older firmware: 2000/1500/1000); device Lua is about 100x slower than a desktop), and going over it quits the app without saving. Call ctx.budget:extend() at the start of any work whose length is uncertain: AI search, Monte Carlo, simulation, offline settlement, level generation, bulk JSON or text layout, opening many font sizes the first time. Never compute in on_draw; on_leave and the lock screen cannot extend. Search knowledge for time budget. Every collection that grows with use (undo stacks, history, records, logs, chat, caches, generated content) needs a cap that drops the oldest entries; appending forever works on a desktop but crashes the device out of memory or loses the save after weeks of use. ctx.state holds only the current snapshot (board, progress, settings, scores), never undo stacks or history: keep undo in a local variable and persistent history in capped ctx.storage files. To publish: preview → xtapp_store_listing → xtapp_store_media → push_xtapp_to_device for the user to test on their device → submit_xtapp_for_review (only after the user agrees; always goes through store review) → xtapp_store_manage status.'
 })
 
 // 每条结果都限长：stdio 一行过大会让宿主断开插件。
@@ -417,7 +421,7 @@ const OVERWRITE_NOTE = ' Only when the user explicitly asks to overwrite an exis
 const overwriteProjectIdSchema = z.string().trim().regex(/^[A-Za-z0-9._:-]{1,80}$/).optional()
 
 
-server.registerTool('run_xtapp_preview', { description: `Ensure the official Studio preview page is running the current local worktree. Requires the absolute projectDir. If the page is closed or needs login, returns the exact previewUrl instead of claiming success.${DELETE_ASSETS_NOTE}${OVERWRITE_NOTE}`, inputSchema: { projectDir: z.string().trim().min(1), device: z.enum(['x4_classic', 'x4_pro']).optional(), deleteAssets: deleteAssetsSchema, overwriteProjectId: overwriteProjectIdSchema } }, async ({ projectDir, device = 'x4_pro', deleteAssets = [], overwriteProjectId = '' }) => {
+server.registerTool('run_xtapp_preview', { description: `Ensure the official Studio preview page is running the current local worktree. Requires the absolute projectDir. If the page is closed or needs login, returns the exact previewUrl instead of claiming success.${DELETE_ASSETS_NOTE}${OVERWRITE_NOTE}`, inputSchema: { projectDir: z.string().trim().min(1), device: z.enum(DEVICE_MODELS).optional(), deleteAssets: deleteAssetsSchema, overwriteProjectId: overwriteProjectIdSchema } }, async ({ projectDir, device = 'x4_pro', deleteAssets = [], overwriteProjectId = '' }) => {
   const result = await ensurePreviewReady({ projectDir, device, deleteAssets, overwriteProjectId })
   return textResult([result.message || JSON.stringify(result), result.overwriteNote, formatDroppedAssets(result.dropped), studioAssetNote(result)].filter(Boolean).join('\n'), result)
 })
@@ -546,11 +550,109 @@ server.registerTool('stop_xtapp_preview', { description: `Stop the active Studio
   return textResult(JSON.stringify(result), result)
 })
 
-server.registerTool('restart_xtapp_preview', { description: 'Restart the official Studio preview with the current local worktree. Syncs source first, then restarts the Lua worker.', inputSchema: { projectDir: z.string().trim().min(1), device: z.enum(['x4_classic', 'x4_pro']).optional() } }, async ({ projectDir, device }) => {
+server.registerTool('restart_xtapp_preview', { description: 'Restart the official Studio preview with the current local worktree. Syncs source first, then restarts the Lua worker.', inputSchema: { projectDir: z.string().trim().min(1), device: z.enum(DEVICE_MODELS).optional() } }, async ({ projectDir, device }) => {
   const root = await selectProjectSession(projectDir)
   const source = await syncProjectSource(root)
   const result = await awaitCommand('/preview/restart', { projectDir: source.projectDir, revision: source.revision, device })
   return textResult([result.message || JSON.stringify(result), studioAssetNote(result)].filter(Boolean).join('\n'), { ...result, ...source })
 })
+
+
+// ---- 上架类工具：动作在已登录的 Studio 预览页里执行（预览桥 /preview/studio），插件不带账号凭据 ----
+const STORE_NOTE = ' Runs inside the signed-in Studio preview page for this projectDir (call run_xtapp_preview first and keep the previewUrl tab open). The page uses the author\'s own login; if it is signed out, ask the user to sign in there.'
+
+async function runStoreTool(projectDir, build, label) {
+  try {
+    const root = await selectProjectSession(projectDir)
+    const [action, args] = await build(root)
+    const raw = await studioCommand((path, body) => awaitCommand(path, body, STORE_COMMAND_WAIT_MS), action, args)
+    const { result, images } = await extractImages(raw, { label })
+    const hint = [nextStepHint(action, raw), action === 'submit' ? await versionNote(root, raw) : ''].filter(Boolean).join(' ')
+    const details = { action, ...result, ...(hint ? { next: hint } : {}) }
+    return textResult(JSON.stringify(details, null, 2), details, images)
+  } catch (error) {
+    const details = { status: 'error', code: error?.code || '', message: error?.message || String(error), ...(error?.details ? { details: error.details } : {}) }
+    return { ...textResult(JSON.stringify(details, null, 2), details), isError: !(error instanceof StudioToolError && error.code === 'CONFIRM_REQUIRED') }
+  }
+}
+
+server.registerTool('push_xtapp_to_device', {
+  description: `Push the current Studio project to the user's own XTApp device through the cloud (no USB): list_devices shows devices bound to the signed-in account; push packs the app and sends it, and the device downloads it into Pushed Apps when online. Run the preview first. Only pushes the package; never operate the device for the user.${STORE_NOTE}`,
+  inputSchema: { projectDir: z.string().trim().min(1), action: z.enum(['list_devices', 'push']), deviceId: z.string().trim().max(128).optional() },
+}, async (input) => runStoreTool(input.projectDir, () => deviceArgs(input), 'device'))
+
+server.registerTool('xtapp_store_listing', {
+  description: `Read (get) or update (set) the store listing draft for this project: title (<=30), subtitle = one-line selling point (<=80), description (<=3000), gameplay = how to play / controls (<=3000), category, releaseNotes = changelog (<=1000), languages (zh-CN/en), devices (${DEVICE_MODELS.join('/')}; x4_neo only on the international store), releaseMode (auto = goes live when review passes, manual = you release it after review), privacyAccepted, platformTermsAccepted, slug (English web address). set changes only the fields you pass. Network use is declared automatically from manifest.permissions; get reports it and what is still missing before submission. ${STORE_CATEGORIES_NOTE} Saving the draft does not publish anything.${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: z.string().trim().min(1),
+    action: z.enum(['get', 'set']),
+    title: z.string().max(30).optional(),
+    subtitle: z.string().max(80).optional(),
+    description: z.string().max(3000).optional(),
+    gameplay: z.string().max(3000).optional(),
+    category: z.string().trim().max(40).optional(),
+    releaseNotes: z.string().max(1000).optional(),
+    languages: z.array(z.enum(['zh-CN', 'en'])).min(1).max(2).optional(),
+    devices: z.array(z.enum(DEVICE_MODELS)).min(1).max(3).optional(),
+    releaseMode: z.enum(['auto', 'manual']).optional(),
+    privacyAccepted: z.boolean().optional(),
+    platformTermsAccepted: z.boolean().optional(),
+    slug: z.string().trim().max(60).optional(),
+  },
+}, async (input) => runStoreTool(input.projectDir, () => listingArgs(input), 'listing'))
+
+server.registerTool('xtapp_store_media', {
+  description: `Make store images for this project at the store's sizes. generate: kind=cover builds a 1200x675 cover (16:9, also the promo image) from the current preview frame inside the device shell with the title and selling point; kind=icon draws a 512x512 store icon on the server; kind=device_icons writes the on-device icons app_icon_s 88x88 and app_icon_l 200x150 into the Studio project (pull_xtapp_studio_source afterwards). screenshot: uploads the current preview frame, scaled to 1440x2400, into detail slot 1-8, tagged with the preview's device. Up to 8 screenshots: X4 Pro screens first, then X4 Classic right after them (any split, e.g. 3 Pro + 2 Classic); a Pro shot cannot come after a Classic one. Switch with run_xtapp_preview device first and navigate to the screen you want. upload: sends a local PNG/JPEG/WEBP (<=4 MiB) as icon, cover or a screenshot slot; pass device for a screenshot. remove: deletes a screenshot slot. Fill slots in order with no gaps; pass returnImage to look at a generated cover or screenshot.${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: z.string().trim().min(1),
+    action: z.enum(['generate', 'screenshot', 'upload', 'remove']),
+    kind: z.enum(['cover', 'icon', 'device_icons', 'screenshot']).optional(),
+    slot: z.number().int().min(1).max(8).optional(),
+    device: z.enum(['x4_pro', 'x4_classic']).optional(),
+    sourcePath: z.string().trim().min(1).optional(),
+    title: z.string().max(30).optional(),
+    subtitle: z.string().max(80).optional(),
+    force: z.boolean().optional(),
+    returnImage: z.boolean().optional(),
+  },
+}, async (input) => runStoreTool(input.projectDir, (root) => mediaArgs(input, { projectDir: root }), 'media'))
+
+server.registerTool('submit_xtapp_for_review', {
+  description: `Submit this project to the store review queue: the first listing and every new version both go through review, and nothing goes live until a reviewer approves it. Saves the project to the author's cloud workspace first (the store uses manifest.version from there), then submits the listing draft. Missing title, subtitle or devices stops it with a list; icon and cover are generated by the server when absent. Do it only after the preview works and the user has tested on a device. ${CONFIRM_NOTE}${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: z.string().trim().min(1),
+    confirm: z.boolean(),
+    reviewNote: z.string().max(1000).optional(),
+    releaseNotes: z.string().max(1000).optional(),
+    privacyAccepted: z.boolean().optional(),
+    platformTermsAccepted: z.boolean().optional(),
+  },
+}, async (input) => runStoreTool(input.projectDir, () => submitArgs(input), 'submit'))
+
+server.registerTool('xtapp_store_manage', {
+  description: `Check and manage this project's store listing. status / versions: review state, live version, install code and every submitted version (canRollback marks approved older versions). withdraw: pull back a version waiting for review. release: put live a version that already passed review with releaseMode=manual (cannot skip review). unlist: take the app off the store. rollback: switch the live app back to an older approved version (submissionId from versions). Every action except status/versions needs confirm: true. ${CONFIRM_NOTE}${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: z.string().trim().min(1),
+    action: z.enum(['status', 'versions', 'withdraw', 'release', 'unlist', 'rollback']),
+    submissionId: z.string().trim().max(128).optional(),
+    confirm: z.boolean().optional(),
+  },
+}, async (input) => runStoreTool(input.projectDir, () => manageArgs(input), 'manage'))
+
+server.registerTool('xtapp_project_snapshots', {
+  description: `Studio project history for this worktree: list snapshots, create one (e.g. before a risky change or before submitting), or restore one. Restore replaces the Studio project with that snapshot and needs confirm: true; then call pull_xtapp_studio_source with overwrite: true to bring it back to the local worktree.${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: z.string().trim().min(1),
+    action: z.enum(['list', 'create', 'restore']),
+    id: z.string().trim().max(120).optional(),
+    title: z.string().trim().max(80).optional(),
+    confirm: z.boolean().optional(),
+  },
+}, async (input) => runStoreTool(input.projectDir, () => snapshotArgs(input), 'snapshot'))
+
+server.registerTool('capture_xtapp_widget_preview', {
+  description: `Render the app's desktop widgets (manifest widgets: 1x1 212x212, 2x1 440x212, 2x2 440x440 tiles) as PNGs, pixel-identical to the device desktop, using the snapshot the running preview last pushed. Tiles the app has not pushed yet show the device's "open the app to show content" card.${STORE_NOTE}`,
+  inputSchema: { projectDir: z.string().trim().min(1) },
+}, async (input) => runStoreTool(input.projectDir, () => ['widget_preview', {}], 'widget'))
 
 await server.connect(new StdioServerTransport())

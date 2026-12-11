@@ -4583,7 +4583,7 @@ function isRef(value) {
 function cloneIssues(issues) {
   return issues.map((iss) => iss.path ? { ...iss, path: iss.path.slice() } : { ...iss });
 }
-function isRecursive(inst, stack, resolve5) {
+function isRecursive(inst, stack, resolve6) {
   const cached2 = recursive.get(inst);
   if (cached2 !== void 0)
     return cached2 ? PROVEN : NONE;
@@ -4593,7 +4593,7 @@ function isRecursive(inst, stack, resolve5) {
   let result = NONE;
   const check2 = (child) => {
     if (result !== PROVEN && child?._zod) {
-      const answer = isRecursive(child, stack, resolve5);
+      const answer = isRecursive(child, stack, resolve6);
       if (answer > result)
         result = answer;
     }
@@ -4604,7 +4604,7 @@ function isRecursive(inst, stack, resolve5) {
       const desc = Object.getOwnPropertyDescriptor(sh, key);
       if (spread && !desc.enumerable)
         continue;
-      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve5) : NONE;
+      const child = desc.get ? ASSUMED : desc.value?._zod ? isRecursive(desc.value, stack, resolve6) : NONE;
       if (child > answer)
         answer = child;
     }
@@ -4668,7 +4668,7 @@ function isRecursive(inst, stack, resolve5) {
       break;
     // `$ZodLazy` caches its inner on the def, so a resolved edge is followed exactly
     case "lazy": {
-      const inner = def._cachedInner ?? (resolve5 ? inst._zod.innerType : void 0);
+      const inner = def._cachedInner ?? (resolve6 ? inst._zod.innerType : void 0);
       merge2(inner ? isRecursive(inner, stack, false) : ASSUMED);
       break;
     }
@@ -23412,7 +23412,7 @@ var require_compile = __commonJS({
       const schOrFunc = root.refs[ref];
       if (schOrFunc)
         return schOrFunc;
-      let _sch = resolve5.call(this, root, ref);
+      let _sch = resolve6.call(this, root, ref);
       if (_sch === void 0) {
         const schema = (_a3 = root.localRefs) === null || _a3 === void 0 ? void 0 : _a3[ref];
         const { schemaId } = this.opts;
@@ -23439,7 +23439,7 @@ var require_compile = __commonJS({
     function sameSchemaEnv(s1, s2) {
       return s1.schema === s2.schema && s1.root === s2.root && s1.baseId === s2.baseId;
     }
-    function resolve5(root, ref) {
+    function resolve6(root, ref) {
       let sch;
       while (typeof (sch = this.refs[ref]) == "string")
         ref = sch;
@@ -24303,7 +24303,7 @@ var require_fast_uri = __commonJS({
       }
       return uri;
     }
-    function resolve5(baseURI, relativeURI, options) {
+    function resolve6(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
       const {
         parsed: baseParsed,
@@ -24694,7 +24694,7 @@ var require_fast_uri = __commonJS({
     var fastUri = {
       SCHEMES,
       normalize,
-      resolve: resolve5,
+      resolve: resolve6,
       resolveComponent,
       equal,
       serialize,
@@ -27684,10 +27684,10 @@ var require_dist = __commonJS({
 });
 
 // mcp/server.mjs
-import { cp, mkdir as mkdir4, readFile as readFile5, readdir as readdir3, stat as stat3, writeFile as writeFile4 } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, mkdir as mkdir5, readFile as readFile6, readdir as readdir3, stat as stat4, writeFile as writeFile5 } from "node:fs/promises";
+import { tmpdir as tmpdir2 } from "node:os";
 import { existsSync } from "node:fs";
-import { dirname as dirname5, join as join5, resolve as resolve4 } from "node:path";
+import { dirname as dirname5, join as join6, resolve as resolve5 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // node_modules/zod/v3/helpers/util.js
@@ -35208,7 +35208,7 @@ var Protocol = class {
           return;
         }
         const pollInterval = task2.pollInterval ?? this._options?.defaultTaskPollInterval ?? 1e3;
-        await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
+        await new Promise((resolve6) => setTimeout(resolve6, pollInterval));
         options?.signal?.throwIfAborted();
       }
     } catch (error62) {
@@ -35225,7 +35225,7 @@ var Protocol = class {
    */
   request(request, resultSchema, options) {
     const { relatedRequestId, resumptionToken, onresumptiontoken, task, relatedTask } = options ?? {};
-    return new Promise((resolve5, reject) => {
+    return new Promise((resolve6, reject) => {
       const earlyReject = (error62) => {
         reject(error62);
       };
@@ -35303,7 +35303,7 @@ var Protocol = class {
           if (!parseResult.success) {
             reject(parseResult.error);
           } else {
-            resolve5(parseResult.data);
+            resolve6(parseResult.data);
           }
         } catch (error62) {
           reject(error62);
@@ -35565,12 +35565,12 @@ var Protocol = class {
       }
     } catch {
     }
-    return new Promise((resolve5, reject) => {
+    return new Promise((resolve6, reject) => {
       if (signal.aborted) {
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
         return;
       }
-      const timeoutId = setTimeout(resolve5, interval);
+      const timeoutId = setTimeout(resolve6, interval);
       signal.addEventListener("abort", () => {
         clearTimeout(timeoutId);
         reject(new McpError(ErrorCode.InvalidRequest, "Request cancelled"));
@@ -36809,7 +36809,7 @@ var McpServer = class {
     let task = createTaskResult.task;
     const pollInterval = task.pollInterval ?? 5e3;
     while (task.status !== "completed" && task.status !== "failed" && task.status !== "cancelled") {
-      await new Promise((resolve5) => setTimeout(resolve5, pollInterval));
+      await new Promise((resolve6) => setTimeout(resolve6, pollInterval));
       const updatedTask = await extra.taskStore.getTask(taskId);
       if (!updatedTask) {
         throw new McpError(ErrorCode.InternalError, `Task ${taskId} not found during polling`);
@@ -37473,19 +37473,19 @@ var StdioServerTransport = class {
     this.onclose?.();
   }
   send(message) {
-    return new Promise((resolve5) => {
+    return new Promise((resolve6) => {
       const json2 = serializeMessage(message);
       if (this._stdout.write(json2)) {
-        resolve5();
+        resolve6();
       } else {
-        this._stdout.once("drain", resolve5);
+        this._stdout.once("drain", resolve6);
       }
     });
   }
 };
 
 // mcp/previewReady.mjs
-var PLUGIN_VERSION = "0.1.24";
+var PLUGIN_VERSION = "0.1.25";
 var PREVIEW_RUN_WAIT_MS = 3e4;
 var PREVIEW_QUICK_WAIT_MS = 1e4;
 function pluginClientName(clientInfo) {
@@ -37677,9 +37677,10 @@ import { readFile as readFile2, readdir, realpath as realpath2, stat } from "nod
 import { basename, join as join2, relative, sep } from "node:path";
 var MAX_FILES = 2e3;
 var MAX_FILE_BYTES = 256 * 1024;
+var MAX_WIDGET_LAYOUT_BYTES = 8192;
 var MAX_ASSETS = 2e3;
 var MAX_ASSET_BYTES = 2 * 1024 * 1024;
-var TEXT_FILE = /^(?:manifest\.json|[^/]+\.lua|(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)+[A-Za-z0-9_.-]+\.lua|(?:data|lang)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\.(?:tsv|txt|json))$/i;
+var TEXT_FILE = /^(?:manifest\.json|[^/]+\.lua|(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)+[A-Za-z0-9_.-]+\.lua|(?:data|lang)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\.(?:tsv|txt|json)|widgets\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\.json)$/i;
 var ASSET_FILE = /^(?:assets|raw)\/[A-Za-z0-9_-]{1,23}\.(xic|png|jpe?g|webp)$/i;
 var LOOKS_LIKE_SOURCE = /\.(lua|tsv|txt|json)$/i;
 var SILENT_SKIP = /^(?:docs|tmp|prototypes|\.tmp)\//i;
@@ -37851,8 +37852,9 @@ async function collectFiles(root) {
         }
         continue;
       }
-      if (bytes.length > MAX_FILE_BYTES) {
-        warnings.push(`${path2} is over ${MAX_FILE_BYTES} bytes; skipped`);
+      const limit = /^widgets\//i.test(path2) ? MAX_WIDGET_LAYOUT_BYTES : MAX_FILE_BYTES;
+      if (bytes.length > limit) {
+        warnings.push(`${path2} is over ${limit} bytes; skipped`);
         continue;
       }
       totalBytes += bytes.length;
@@ -38672,6 +38674,146 @@ function searchSections(content, query, keywords = "") {
   return markdownSections(content).map((section) => ({ section, score: sectionScore(section, needle, terms, words) })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || a.section.line - b.section.line);
 }
 
+// mcp/storeTools.mjs
+import { mkdir as mkdir4, readFile as readFile5, stat as stat3, writeFile as writeFile4 } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { extname, isAbsolute as isAbsolute2, join as join5, resolve as resolve4 } from "node:path";
+var STUDIO_COMMAND_WAIT_MS = 12e4;
+var LOCAL_IMAGE_MAX_BYTES = 4 * 1024 * 1024;
+var INLINE_IMAGE_MAX_CHARS = 15e5;
+var DEVICE_MODELS = ["x4_pro", "x4_classic", "x4_neo"];
+var STORE_CATEGORIES_NOTE = "Store categories (pick one id): makeityours, cozycorner, explore, simulation, stories, learning, everydayessentials. xtapp_store_listing get returns the live list.";
+var CONFIRM_NOTE = "This changes what users see in the store. Ask the user first and pass confirm: true only after they agree.";
+var IMAGE_MIME = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
+var StudioToolError = class extends Error {
+  constructor(message, code = "", details = void 0) {
+    super(message);
+    this.code = code;
+    if (details !== void 0) this.details = details;
+  }
+};
+async function studioCommand(send, action, args = {}) {
+  const result = await send("/preview/studio", { action, args });
+  if (result?.status === "not_connected" || result?.status === "no_project") {
+    throw new StudioToolError(result.message || "Studio preview page is not connected. Call run_xtapp_preview and keep the previewUrl tab open.", result.status);
+  }
+  if (result?.status === "queued_timeout" || result?.status === "timeout") {
+    throw new StudioToolError("Studio accepted the command but did not answer in time. Check the preview tab, then retry.", "TIMEOUT");
+  }
+  if (isFailedCommand(result) || result?.status !== "complete") {
+    const outcome = result?.outcome || {};
+    throw new StudioToolError(outcome.error || result?.message || result?.error?.message || `Studio did not finish ${action}`, outcome.code || result?.code || "", outcome.details);
+  }
+  return result.studio?.result ?? {};
+}
+async function readLocalImage(projectDir, sourcePath) {
+  const path2 = isAbsolute2(sourcePath) ? sourcePath : resolve4(projectDir, sourcePath);
+  const mime = IMAGE_MIME[extname(path2).toLowerCase()];
+  if (!mime) throw new StudioToolError("Only PNG, JPEG or WEBP images can be uploaded", "IMAGE_INVALID");
+  const info = await stat3(path2).catch(() => null);
+  if (!info?.isFile()) throw new StudioToolError(`Image not found: ${path2}`, "IMAGE_NOT_FOUND");
+  if (info.size > LOCAL_IMAGE_MAX_BYTES) throw new StudioToolError(`Image is ${info.size} bytes; the limit is ${LOCAL_IMAGE_MAX_BYTES}`, "IMAGE_TOO_LARGE");
+  return `data:${mime};base64,${(await readFile5(path2)).toString("base64")}`;
+}
+async function extractImages(value, { dir = join5(tmpdir(), "xtapp-store-media"), label = "image" } = {}) {
+  const images = [];
+  let index = 0;
+  async function walk(node2, name) {
+    if (typeof node2 === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(node2)) {
+      const match = /^data:(image\/[a-z]+);base64,(.*)$/s.exec(node2);
+      await mkdir4(dir, { recursive: true });
+      const ext = match[1] === "image/jpeg" ? "jpg" : match[1].split("/")[1];
+      const savedPath = join5(dir, `${label}-${name}-${Date.now()}-${index++}.${ext}`);
+      await writeFile4(savedPath, Buffer.from(match[2], "base64"));
+      if (match[2].length <= INLINE_IMAGE_MAX_CHARS) images.push({ type: "image", data: match[2], mimeType: match[1] });
+      return { savedPath };
+    }
+    if (Array.isArray(node2)) return Promise.all(node2.map((item, i) => walk(item, `${name}${i}`)));
+    if (node2 && typeof node2 === "object") {
+      const out = {};
+      for (const [key, item] of Object.entries(node2)) out[key] = await walk(item, key);
+      return out;
+    }
+    return node2;
+  }
+  const result = await walk(value, label);
+  return { result, images };
+}
+function requireConfirm(confirm) {
+  if (confirm !== true) throw new StudioToolError(CONFIRM_NOTE, "CONFIRM_REQUIRED");
+}
+function deviceArgs({ action, deviceId }) {
+  if (action === "list_devices") return ["device_list", {}];
+  return ["device_push", deviceId ? { deviceId } : {}];
+}
+var LISTING_KEYS = ["title", "subtitle", "description", "gameplay", "category", "releaseNotes", "languages", "devices", "releaseMode", "privacyAccepted", "platformTermsAccepted", "slug"];
+function listingArgs(input2 = {}) {
+  if (input2.action === "get") return ["store_get", {}];
+  const fields = Object.fromEntries(LISTING_KEYS.filter((key) => input2[key] !== void 0).map((key) => [key, input2[key]]));
+  if (!Object.keys(fields).length) throw new StudioToolError("Pass at least one listing field to set", "NOTHING_TO_SAVE");
+  return ["store_set", fields];
+}
+async function mediaArgs(input2 = {}, { projectDir }) {
+  const { action, kind } = input2;
+  if (action === "screenshot") return ["media_screenshot", { slot: input2.slot, returnImage: input2.returnImage === true }];
+  if (action === "remove") return ["media_remove", { kind: "screenshot", slot: input2.slot }];
+  if (action === "upload") {
+    if (!input2.sourcePath) throw new StudioToolError("upload needs sourcePath (a local PNG/JPEG/WEBP)", "IMAGE_REQUIRED");
+    const args2 = { kind, slot: input2.slot, image: await readLocalImage(projectDir, input2.sourcePath) };
+    if (kind === "screenshot" && input2.device) args2.device = input2.device;
+    return ["media_upload", args2];
+  }
+  const args = { kind, returnImage: input2.returnImage === true };
+  if (input2.title !== void 0) args.title = input2.title;
+  if (input2.subtitle !== void 0) args.subtitle = input2.subtitle;
+  if (input2.force !== void 0) args.force = input2.force;
+  return ["media_generate", args];
+}
+function submitArgs(input2 = {}) {
+  requireConfirm(input2.confirm);
+  const args = { confirm: true };
+  for (const key of ["reviewNote", "releaseNotes", "privacyAccepted", "platformTermsAccepted"]) {
+    if (input2[key] !== void 0) args[key] = input2[key];
+  }
+  return ["submit", args];
+}
+var MANAGE_ACTIONS = {
+  status: "store_status",
+  versions: "store_status",
+  withdraw: "store_withdraw",
+  release: "store_release",
+  unlist: "store_unlist",
+  rollback: "store_rollback"
+};
+function manageArgs(input2 = {}) {
+  const action = MANAGE_ACTIONS[input2.action];
+  if (!action) throw new StudioToolError(`Unknown action ${input2.action}`, "ACTION_UNKNOWN");
+  if (action === "store_status") return [action, {}];
+  requireConfirm(input2.confirm);
+  return [action, { confirm: true, ...input2.submissionId ? { submissionId: input2.submissionId } : {} }];
+}
+function snapshotArgs(input2 = {}) {
+  if (input2.action === "list") return ["snapshot_list", {}];
+  if (input2.action === "create") return ["snapshot_create", input2.title ? { title: input2.title } : {}];
+  requireConfirm(input2.confirm);
+  if (!input2.id) throw new StudioToolError("restore needs the snapshot id from list", "SNAPSHOT_REQUIRED");
+  return ["snapshot_restore", { confirm: true, id: input2.id }];
+}
+async function versionNote(projectDir, result = {}) {
+  const cloud = String(result.cloudVersion || result.version || "").trim();
+  if (!cloud) return "";
+  const local = await readFile5(join5(projectDir, "manifest.json"), "utf8").then((text) => String(JSON.parse(text).version || "")).catch(() => "");
+  if (!local || local === cloud) return "";
+  return `Studio saved this version as ${cloud} (local manifest.json says ${local}). Set "version": "${cloud}" in the local manifest.json now; otherwise the next sync puts ${local} back and the next submission is refused for not raising the version.`;
+}
+function nextStepHint(action, result = {}) {
+  if (action === "store_get" && result.missingForSubmit?.length) return `Before submit_xtapp_for_review, fill: ${result.missingForSubmit.join(", ")}.`;
+  if (action === "device_push") return "Ask the user to open the app from Pushed Apps on the device and check it. Do not operate the device for them.";
+  if (action === "submit") return "Submitted for review. Track it with xtapp_store_manage action=status; the store shows it only after review passes.";
+  if (action === "snapshot_restore") return "Call pull_xtapp_studio_source with overwrite: true to bring the restored source back to the worktree.";
+  return "";
+}
+
 // mcp/resultLimits.mjs
 var MAX_TEXT_CHARS = 256 * 1024;
 var MAX_STRUCTURED_CHARS = 64 * 1024;
@@ -38738,17 +38880,17 @@ function withoutDataUrl(screenshot) {
 }
 
 // mcp/server.mjs
-var ROOT = resolve4(dirname5(fileURLToPath2(import.meta.url)), "..");
-var STORE_DIR = process.env.XTAPP_CATALOG_SOURCE_DIR ? resolve4(process.env.XTAPP_CATALOG_SOURCE_DIR) : join5(ROOT, "catalog", "templates");
-var CATALOG_INDEX = join5(ROOT, "catalog", "index.json");
-var KNOWLEDGE_INDEX = join5(ROOT, "knowledge", "index.json");
+var ROOT = resolve5(dirname5(fileURLToPath2(import.meta.url)), "..");
+var STORE_DIR = process.env.XTAPP_CATALOG_SOURCE_DIR ? resolve5(process.env.XTAPP_CATALOG_SOURCE_DIR) : join6(ROOT, "catalog", "templates");
+var CATALOG_INDEX = join6(ROOT, "catalog", "index.json");
+var KNOWLEDGE_INDEX = join6(ROOT, "knowledge", "index.json");
 var WIDGET_URI = "ui://widget/xtapp/studio.html";
 var sourceWatchers = /* @__PURE__ */ new Map();
 var lastPushed = /* @__PURE__ */ new Map();
-var STUDIO_COMMAND_WAIT_MS = 1e4;
+var STUDIO_COMMAND_WAIT_MS2 = 1e4;
 var EXPORT_WAIT_MS = 2e4;
 var server = new McpServer({ name: "xtapp-studio", version: PLUGIN_VERSION }, {
-  instructions: "New apps use the latest XTApp Lua API 2.x (manifest.api is the newest 2.x version). API 2.x apps install only on devices running the Gancao (\u7518\u8349) firmware; say so when the user asks about installing. Use XTApp public contract knowledge before guessing APIs. If the user has not named a folder or app, quote this sentence in the language the user writes in and wait. English: Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. \u4E2D\u6587\uFF1A\u5728\u5F53\u524D\u6587\u4EF6\u5939\u65B0\u5EFA todo-list\uFF0C\u505A\u4E00\u6B3E\u80FD\u6DFB\u52A0\u3001\u5B8C\u6210\u3001\u5220\u9664\u7684\u5F85\u529E\u3002Classic \u7528\u65B9\u5411\u952E\u548C OK\uFF0CPro \u4E5F\u80FD\u70B9\u3002 After they say it, write ./todo-list (or the path they named). If the current directory is already an XTApp, use it. After project changes, call run_xtapp_preview with that folder's absolute path as projectDir, not the parent workspace. Open the exact previewUrl: Cursor must use its built-in browser MCP and keep that tab open; other hosts give the URL to the user. If a login page appears, stop and let the user sign in; do not fill credentials. Do not click the simulator DOM; use send_xtapp_preview_input and send_xtapp_preview_touch. Do not overwrite an unrelated Studio project; overwrite a named existing project only when the user explicitly asks, with overwriteProjectId on run_xtapp_preview. Sync never deletes images that exist only in Studio (uploaded or generated there); when the user asks to delete such an image, pass its key in deleteAssets on run_xtapp_preview. If a result lists images Studio kept and the user has not mentioned them, tell the user once; use pull_xtapp_studio_source to bring them into the worktree. Public store tools inspect and copy only the checked-in standard app templates. Those templates are API 2.x source and can be built on directly. Keep ctx.state (2.2 saves it automatically). Do not keep ev.state, ctx.longtask, ctx:save(), or matte. Every callback has a time budget (on_load 2000 ms, on_draw 1500 ms, others 1000 ms; device Lua is about 100x slower than a desktop), and going over it quits the app without saving. Call ctx.budget:extend() at the start of any work whose length is uncertain: AI search, Monte Carlo, simulation, offline settlement, level generation, bulk JSON or text layout, opening many font sizes the first time. Never compute in on_draw; on_leave and the lock screen cannot extend. Search knowledge for time budget. Every collection that grows with use (undo stacks, history, records, logs, chat, caches, generated content) needs a cap that drops the oldest entries; appending forever works on a desktop but crashes the device out of memory or loses the save after weeks of use. ctx.state holds only the current snapshot (board, progress, settings, scores), never undo stacks or history: keep undo in a local variable and persistent history in capped ctx.storage files."
+  instructions: "New apps use the latest XTApp Lua API 2.x (manifest.api is the newest 2.x version). API 2.x apps install only on devices running the Gancao (\u7518\u8349) firmware; say so when the user asks about installing. Use XTApp public contract knowledge before guessing APIs. If the user has not named a folder or app, quote this sentence in the language the user writes in and wait. English: Create todo-list in this folder and make a todo app that can add, complete, and delete. Classic uses d-pad and OK. Pro also supports touch. \u4E2D\u6587\uFF1A\u5728\u5F53\u524D\u6587\u4EF6\u5939\u65B0\u5EFA todo-list\uFF0C\u505A\u4E00\u6B3E\u80FD\u6DFB\u52A0\u3001\u5B8C\u6210\u3001\u5220\u9664\u7684\u5F85\u529E\u3002Classic \u7528\u65B9\u5411\u952E\u548C OK\uFF0CPro \u4E5F\u80FD\u70B9\u3002 After they say it, write ./todo-list (or the path they named). If the current directory is already an XTApp, use it. After project changes, call run_xtapp_preview with that folder's absolute path as projectDir, not the parent workspace. Open the exact previewUrl: Cursor must use its built-in browser MCP and keep that tab open; other hosts give the URL to the user. If a login page appears, stop and let the user sign in; do not fill credentials. Do not click the simulator DOM; use send_xtapp_preview_input and send_xtapp_preview_touch. Do not overwrite an unrelated Studio project; overwrite a named existing project only when the user explicitly asks, with overwriteProjectId on run_xtapp_preview. Sync never deletes images that exist only in Studio (uploaded or generated there); when the user asks to delete such an image, pass its key in deleteAssets on run_xtapp_preview. If a result lists images Studio kept and the user has not mentioned them, tell the user once; use pull_xtapp_studio_source to bring them into the worktree. Public store tools inspect and copy only the checked-in standard app templates. Those templates are API 2.x source and can be built on directly. Keep ctx.state (2.2 saves it automatically). Do not keep ev.state, ctx.longtask, ctx:save(), or matte. Every callback has a time budget (on_load 10000 ms, on_draw and others 5000 ms, on_leave 3000 ms (older firmware: 2000/1500/1000); device Lua is about 100x slower than a desktop), and going over it quits the app without saving. Call ctx.budget:extend() at the start of any work whose length is uncertain: AI search, Monte Carlo, simulation, offline settlement, level generation, bulk JSON or text layout, opening many font sizes the first time. Never compute in on_draw; on_leave and the lock screen cannot extend. Search knowledge for time budget. Every collection that grows with use (undo stacks, history, records, logs, chat, caches, generated content) needs a cap that drops the oldest entries; appending forever works on a desktop but crashes the device out of memory or loses the save after weeks of use. ctx.state holds only the current snapshot (board, progress, settings, scores), never undo stacks or history: keep undo in a local variable and persistent history in capped ctx.storage files. To publish: preview \u2192 xtapp_store_listing \u2192 xtapp_store_media \u2192 push_xtapp_to_device for the user to test on their device \u2192 submit_xtapp_for_review (only after the user agrees; always goes through store review) \u2192 xtapp_store_manage status."
 });
 function textResult(text, details = {}, extraContent = []) {
   return { content: [{ type: "text", text: capText(text) }, ...extraContent], structuredContent: capStructured(details) };
@@ -38759,7 +38901,7 @@ function safeAppId(value) {
   return id;
 }
 async function readJson(path2) {
-  return JSON.parse(await readFile5(path2, "utf8"));
+  return JSON.parse(await readFile6(path2, "utf8"));
 }
 async function publicApps() {
   if (!process.env.XTAPP_CATALOG_SOURCE_DIR && existsSync(CATALOG_INDEX)) return readJson(CATALOG_INDEX);
@@ -38768,19 +38910,19 @@ async function publicApps() {
   const result = [];
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
-    const dir = join5(STORE_DIR, entry.name);
-    const manifestPath = join5(dir, "manifest.json");
+    const dir = join6(STORE_DIR, entry.name);
+    const manifestPath = join6(dir, "manifest.json");
     if (!existsSync(manifestPath)) continue;
     try {
       const manifest = await readJson(manifestPath);
-      const readmePath = join5(dir, "README.md");
+      const readmePath = join6(dir, "README.md");
       result.push({
         id: entry.name,
         appId: manifest.app_id || entry.name,
         name: manifest.display_name || manifest.name || entry.name,
         version: manifest.version || null,
         api: manifest.api || null,
-        description: existsSync(readmePath) ? (await readFile5(readmePath, "utf8")).split("\n").find(Boolean) || "" : ""
+        description: existsSync(readmePath) ? (await readFile6(readmePath, "utf8")).split("\n").find(Boolean) || "" : ""
       });
     } catch {
     }
@@ -38788,8 +38930,8 @@ async function publicApps() {
   return result.sort((a, b) => a.id.localeCompare(b.id));
 }
 async function templateFiles(id) {
-  const dir = join5(STORE_DIR, safeAppId(id));
-  const info = await stat3(dir).catch(() => null);
+  const dir = join6(STORE_DIR, safeAppId(id));
+  const info = await stat4(dir).catch(() => null);
   if (!info?.isDirectory()) throw new Error(`Public template not found: ${id}`);
   return readStoreTemplate(dir);
 }
@@ -38825,13 +38967,13 @@ N3(server, "xtapp-studio-widget", WIDGET_URI, {
     "openai/widgetPrefersBorder": true,
     "openai/widgetCSP": { connect_domains: [], resource_domains: ["data:"] }
   }
-}, async () => ({ contents: [{ uri: WIDGET_URI, mimeType: p, text: await readFile5(join5(ROOT, "widget", "index.html"), "utf8") }] }));
+}, async () => ({ contents: [{ uri: WIDGET_URI, mimeType: p, text: await readFile6(join6(ROOT, "widget", "index.html"), "utf8") }] }));
 K3(server, "render_xtapp_studio_widget", {
   title: "Render XTApp Studio Preview",
   description: "Open or refresh the native right-side XTApp Studio preview widget for the active project.",
   inputSchema: { projectDir: external_exports.string().trim().optional() },
   _meta: { ui: { resourceUri: WIDGET_URI, visibility: ["model", "app"] }, "openai/outputTemplate": WIDGET_URI, "openai/widgetAccessible": true }
-}, async (input2 = {}) => textResult("XTApp Studio preview widget ready.", { projectDir: input2.projectDir ? resolve4(input2.projectDir) : null, widget: WIDGET_URI }));
+}, async (input2 = {}) => textResult("XTApp Studio preview widget ready.", { projectDir: input2.projectDir ? resolve5(input2.projectDir) : null, widget: WIDGET_URI }));
 server.registerTool("search_xtapp_knowledge", { description: "Search the public XTApp Lua API 2.x contract and guides. Classify the question first and optionally filter by topic. Each hit is the whole heading section, so use that section instead of asking for a shorter excerpt. Search covers API 2.x only.", inputSchema: { query: external_exports.string().min(1), topic: external_exports.enum(["input", "graphics", "runtime", "manifest", "network", "assets", "ui", "studio-preview", "overview"]).optional(), limit: external_exports.number().int().min(1).max(10).optional() } }, async ({ query, topic, limit }) => {
   const results = await contractSearch(query, { limit, topic });
   return textResult(JSON.stringify(results, null, 2), { query, topic: topic || null, api: "2.x", count: results.length, results });
@@ -38862,7 +39004,7 @@ server.registerTool("copy_xtapp_store_template", { description: "Copy a public X
   const base = await resolveProjectDir(requireProjectDir(projectDir));
   const relativeDestination = String(destination || `templates/${safeAppId(id)}`).trim();
   if (!relativeDestination || looksAbsolute(relativeDestination) || relativeDestination.split(/[\\/]/).includes("..")) throw new Error("Template destination must be a relative path inside the project and must not contain ..");
-  const target = resolve4(base, relativeDestination);
+  const target = resolve5(base, relativeDestination);
   if (!isInsideRoot(base, target, process.platform, { allowRoot: false })) throw new Error("Template destination escapes the project directory");
   if (existsSync(target)) throw new Error(`Template destination already exists; choose another directory to avoid overwriting: ${relativeDestination}`);
   await cp(template.dir, target, { recursive: true, force: false, errorOnExist: true });
@@ -38964,7 +39106,7 @@ function previewReadyResult(result, { displayName = "", commandStatus = result?.
 }
 async function deleteStudioAssets(keys = []) {
   if (!keys.length) return {};
-  const result = await awaitCommand("/preview/delete", { keys }, STUDIO_COMMAND_WAIT_MS);
+  const result = await awaitCommand("/preview/delete", { keys }, STUDIO_COMMAND_WAIT_MS2);
   if (isFailedCommand(result) || result?.status !== "complete") {
     return { deleteError: result?.message || result?.outcome?.error || result?.status || "unknown" };
   }
@@ -38980,7 +39122,7 @@ async function pullStudioSource({ projectDir, paths, keys, overwrite = false }) 
   const root = await selectProjectSession(projectDir);
   return withProjectPushLock(root, async () => {
     const snapshot = await readProjectSnapshot(root);
-    const listed = await awaitCommand("/preview/catalog", {}, STUDIO_COMMAND_WAIT_MS);
+    const listed = await awaitCommand("/preview/catalog", {}, STUDIO_COMMAND_WAIT_MS2);
     const catalog = listed?.catalog;
     if (!catalog || typeof catalog !== "object") {
       return { ...listed, projectDir: snapshot.projectDir, message: listed?.message || `Studio did not report its project catalog (${listed?.status || "unknown"}). Make sure the preview page is open and up to date.` };
@@ -39081,7 +39223,7 @@ var DELETE_ASSETS_NOTE = " Sync deletes source files and images the worktree pus
 var deleteAssetsSchema = external_exports.array(external_exports.string().trim().min(1)).max(200).optional();
 var OVERWRITE_NOTE = ` Only when the user explicitly asks to overwrite an existing Studio project (for example one that is already listed in the store) with this folder, pass that project's id as overwriteProjectId. Studio asks the user to confirm first; if they agree it keeps the project id, app_id and store listing link, saves a "Before overwrite" snapshot in history, and replaces every file and image, including ones that exist only in Studio. If it fails partway, Studio restores the project to how it was. If they decline, nothing changes. The store listing updates only after the user saves to the cloud and the review passes.`;
 var overwriteProjectIdSchema = external_exports.string().trim().regex(/^[A-Za-z0-9._:-]{1,80}$/).optional();
-server.registerTool("run_xtapp_preview", { description: `Ensure the official Studio preview page is running the current local worktree. Requires the absolute projectDir. If the page is closed or needs login, returns the exact previewUrl instead of claiming success.${DELETE_ASSETS_NOTE}${OVERWRITE_NOTE}`, inputSchema: { projectDir: external_exports.string().trim().min(1), device: external_exports.enum(["x4_classic", "x4_pro"]).optional(), deleteAssets: deleteAssetsSchema, overwriteProjectId: overwriteProjectIdSchema } }, async ({ projectDir, device = "x4_pro", deleteAssets = [], overwriteProjectId = "" }) => {
+server.registerTool("run_xtapp_preview", { description: `Ensure the official Studio preview page is running the current local worktree. Requires the absolute projectDir. If the page is closed or needs login, returns the exact previewUrl instead of claiming success.${DELETE_ASSETS_NOTE}${OVERWRITE_NOTE}`, inputSchema: { projectDir: external_exports.string().trim().min(1), device: external_exports.enum(DEVICE_MODELS).optional(), deleteAssets: deleteAssetsSchema, overwriteProjectId: overwriteProjectIdSchema } }, async ({ projectDir, device = "x4_pro", deleteAssets = [], overwriteProjectId = "" }) => {
   const result = await ensurePreviewReady({ projectDir, device, deleteAssets, overwriteProjectId });
   return textResult([result.message || JSON.stringify(result), result.overwriteNote, formatDroppedAssets(result.dropped), studioAssetNote(result)].filter(Boolean).join("\n"), result);
 });
@@ -39105,7 +39247,7 @@ server.registerTool("watch_xtapp_preview", { description: "Watch a local worktre
 var APP_FILES_NOTE = " This is the app's folder on the preview storage card, /AppFiles/<app_id>/ (what the app reads and writes with ctx.files): user data, not project source. Needs a 2.x device, manifest.api 2.9 or later and an app_id, and Studio must show this projectDir (call run_xtapp_preview first). File names are case-insensitive.";
 async function appFilesTool(projectDir, run) {
   const root = await selectProjectSession(projectDir);
-  const result = await run((body) => awaitCommand("/preview/app_files", body, STUDIO_COMMAND_WAIT_MS), root);
+  const result = await run((body) => awaitCommand("/preview/app_files", body, STUDIO_COMMAND_WAIT_MS2), root);
   const { contentBase64, content, ...details } = result;
   return textResult(result.message, details);
 }
@@ -39174,10 +39316,10 @@ server.registerTool("capture_xtapp_preview", { description: `Capture the current
   const image = parseImageDataUrl(screenshot?.dataUrl);
   let savedPath = null;
   if (image) {
-    const dir = join5(tmpdir(), "xtapp-preview-captures");
-    await mkdir4(dir, { recursive: true });
-    savedPath = join5(dir, `capture-${Date.now()}.png`);
-    await writeFile4(savedPath, Buffer.from(image.data, "base64"));
+    const dir = join6(tmpdir2(), "xtapp-preview-captures");
+    await mkdir5(dir, { recursive: true });
+    savedPath = join6(dir, `capture-${Date.now()}.png`);
+    await writeFile5(savedPath, Buffer.from(image.data, "base64"));
   }
   const inlineImage = image && image.data.length <= MAX_TEXT_CHARS * 2 ? [{ type: "image", data: image.data, mimeType: image.mimeType }] : [];
   const result = { ...command, screenshot: withoutDataUrl(screenshot), savedPath, imageInline: inlineImage.length > 0 };
@@ -39188,10 +39330,97 @@ server.registerTool("stop_xtapp_preview", { description: `Stop the active Studio
   const result = await awaitCommand("/preview/stop");
   return textResult(JSON.stringify(result), result);
 });
-server.registerTool("restart_xtapp_preview", { description: "Restart the official Studio preview with the current local worktree. Syncs source first, then restarts the Lua worker.", inputSchema: { projectDir: external_exports.string().trim().min(1), device: external_exports.enum(["x4_classic", "x4_pro"]).optional() } }, async ({ projectDir, device }) => {
+server.registerTool("restart_xtapp_preview", { description: "Restart the official Studio preview with the current local worktree. Syncs source first, then restarts the Lua worker.", inputSchema: { projectDir: external_exports.string().trim().min(1), device: external_exports.enum(DEVICE_MODELS).optional() } }, async ({ projectDir, device }) => {
   const root = await selectProjectSession(projectDir);
   const source = await syncProjectSource(root);
   const result = await awaitCommand("/preview/restart", { projectDir: source.projectDir, revision: source.revision, device });
   return textResult([result.message || JSON.stringify(result), studioAssetNote(result)].filter(Boolean).join("\n"), { ...result, ...source });
 });
+var STORE_NOTE = " Runs inside the signed-in Studio preview page for this projectDir (call run_xtapp_preview first and keep the previewUrl tab open). The page uses the author's own login; if it is signed out, ask the user to sign in there.";
+async function runStoreTool(projectDir, build, label) {
+  try {
+    const root = await selectProjectSession(projectDir);
+    const [action, args] = await build(root);
+    const raw = await studioCommand((path2, body) => awaitCommand(path2, body, STUDIO_COMMAND_WAIT_MS), action, args);
+    const { result, images } = await extractImages(raw, { label });
+    const hint = [nextStepHint(action, raw), action === "submit" ? await versionNote(root, raw) : ""].filter(Boolean).join(" ");
+    const details = { action, ...result, ...hint ? { next: hint } : {} };
+    return textResult(JSON.stringify(details, null, 2), details, images);
+  } catch (error62) {
+    const details = { status: "error", code: error62?.code || "", message: error62?.message || String(error62), ...error62?.details ? { details: error62.details } : {} };
+    return { ...textResult(JSON.stringify(details, null, 2), details), isError: !(error62 instanceof StudioToolError && error62.code === "CONFIRM_REQUIRED") };
+  }
+}
+server.registerTool("push_xtapp_to_device", {
+  description: `Push the current Studio project to the user's own XTApp device through the cloud (no USB): list_devices shows devices bound to the signed-in account; push packs the app and sends it, and the device downloads it into Pushed Apps when online. Run the preview first. Only pushes the package; never operate the device for the user.${STORE_NOTE}`,
+  inputSchema: { projectDir: external_exports.string().trim().min(1), action: external_exports.enum(["list_devices", "push"]), deviceId: external_exports.string().trim().max(128).optional() }
+}, async (input2) => runStoreTool(input2.projectDir, () => deviceArgs(input2), "device"));
+server.registerTool("xtapp_store_listing", {
+  description: `Read (get) or update (set) the store listing draft for this project: title (<=30), subtitle = one-line selling point (<=80), description (<=3000), gameplay = how to play / controls (<=3000), category, releaseNotes = changelog (<=1000), languages (zh-CN/en), devices (${DEVICE_MODELS.join("/")}; x4_neo only on the international store), releaseMode (auto = goes live when review passes, manual = you release it after review), privacyAccepted, platformTermsAccepted, slug (English web address). set changes only the fields you pass. Network use is declared automatically from manifest.permissions; get reports it and what is still missing before submission. ${STORE_CATEGORIES_NOTE} Saving the draft does not publish anything.${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: external_exports.string().trim().min(1),
+    action: external_exports.enum(["get", "set"]),
+    title: external_exports.string().max(30).optional(),
+    subtitle: external_exports.string().max(80).optional(),
+    description: external_exports.string().max(3e3).optional(),
+    gameplay: external_exports.string().max(3e3).optional(),
+    category: external_exports.string().trim().max(40).optional(),
+    releaseNotes: external_exports.string().max(1e3).optional(),
+    languages: external_exports.array(external_exports.enum(["zh-CN", "en"])).min(1).max(2).optional(),
+    devices: external_exports.array(external_exports.enum(DEVICE_MODELS)).min(1).max(3).optional(),
+    releaseMode: external_exports.enum(["auto", "manual"]).optional(),
+    privacyAccepted: external_exports.boolean().optional(),
+    platformTermsAccepted: external_exports.boolean().optional(),
+    slug: external_exports.string().trim().max(60).optional()
+  }
+}, async (input2) => runStoreTool(input2.projectDir, () => listingArgs(input2), "listing"));
+server.registerTool("xtapp_store_media", {
+  description: `Make store images for this project at the store's sizes. generate: kind=cover builds a 1200x675 cover (16:9, also the promo image) from the current preview frame inside the device shell with the title and selling point; kind=icon draws a 512x512 store icon on the server; kind=device_icons writes the on-device icons app_icon_s 88x88 and app_icon_l 200x150 into the Studio project (pull_xtapp_studio_source afterwards). screenshot: uploads the current preview frame, scaled to 1440x2400, into detail slot 1-8, tagged with the preview's device. Up to 8 screenshots: X4 Pro screens first, then X4 Classic right after them (any split, e.g. 3 Pro + 2 Classic); a Pro shot cannot come after a Classic one. Switch with run_xtapp_preview device first and navigate to the screen you want. upload: sends a local PNG/JPEG/WEBP (<=4 MiB) as icon, cover or a screenshot slot; pass device for a screenshot. remove: deletes a screenshot slot. Fill slots in order with no gaps; pass returnImage to look at a generated cover or screenshot.${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: external_exports.string().trim().min(1),
+    action: external_exports.enum(["generate", "screenshot", "upload", "remove"]),
+    kind: external_exports.enum(["cover", "icon", "device_icons", "screenshot"]).optional(),
+    slot: external_exports.number().int().min(1).max(8).optional(),
+    device: external_exports.enum(["x4_pro", "x4_classic"]).optional(),
+    sourcePath: external_exports.string().trim().min(1).optional(),
+    title: external_exports.string().max(30).optional(),
+    subtitle: external_exports.string().max(80).optional(),
+    force: external_exports.boolean().optional(),
+    returnImage: external_exports.boolean().optional()
+  }
+}, async (input2) => runStoreTool(input2.projectDir, (root) => mediaArgs(input2, { projectDir: root }), "media"));
+server.registerTool("submit_xtapp_for_review", {
+  description: `Submit this project to the store review queue: the first listing and every new version both go through review, and nothing goes live until a reviewer approves it. Saves the project to the author's cloud workspace first (the store uses manifest.version from there), then submits the listing draft. Missing title, subtitle or devices stops it with a list; icon and cover are generated by the server when absent. Do it only after the preview works and the user has tested on a device. ${CONFIRM_NOTE}${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: external_exports.string().trim().min(1),
+    confirm: external_exports.boolean(),
+    reviewNote: external_exports.string().max(1e3).optional(),
+    releaseNotes: external_exports.string().max(1e3).optional(),
+    privacyAccepted: external_exports.boolean().optional(),
+    platformTermsAccepted: external_exports.boolean().optional()
+  }
+}, async (input2) => runStoreTool(input2.projectDir, () => submitArgs(input2), "submit"));
+server.registerTool("xtapp_store_manage", {
+  description: `Check and manage this project's store listing. status / versions: review state, live version, install code and every submitted version (canRollback marks approved older versions). withdraw: pull back a version waiting for review. release: put live a version that already passed review with releaseMode=manual (cannot skip review). unlist: take the app off the store. rollback: switch the live app back to an older approved version (submissionId from versions). Every action except status/versions needs confirm: true. ${CONFIRM_NOTE}${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: external_exports.string().trim().min(1),
+    action: external_exports.enum(["status", "versions", "withdraw", "release", "unlist", "rollback"]),
+    submissionId: external_exports.string().trim().max(128).optional(),
+    confirm: external_exports.boolean().optional()
+  }
+}, async (input2) => runStoreTool(input2.projectDir, () => manageArgs(input2), "manage"));
+server.registerTool("xtapp_project_snapshots", {
+  description: `Studio project history for this worktree: list snapshots, create one (e.g. before a risky change or before submitting), or restore one. Restore replaces the Studio project with that snapshot and needs confirm: true; then call pull_xtapp_studio_source with overwrite: true to bring it back to the local worktree.${STORE_NOTE}`,
+  inputSchema: {
+    projectDir: external_exports.string().trim().min(1),
+    action: external_exports.enum(["list", "create", "restore"]),
+    id: external_exports.string().trim().max(120).optional(),
+    title: external_exports.string().trim().max(80).optional(),
+    confirm: external_exports.boolean().optional()
+  }
+}, async (input2) => runStoreTool(input2.projectDir, () => snapshotArgs(input2), "snapshot"));
+server.registerTool("capture_xtapp_widget_preview", {
+  description: `Render the app's desktop widgets (manifest widgets: 1x1 212x212, 2x1 440x212, 2x2 440x440 tiles) as PNGs, pixel-identical to the device desktop, using the snapshot the running preview last pushed. Tiles the app has not pushed yet show the device's "open the app to show content" card.${STORE_NOTE}`,
+  inputSchema: { projectDir: external_exports.string().trim().min(1) }
+}, async (input2) => runStoreTool(input2.projectDir, () => ["widget_preview", {}], "widget"));
 await server.connect(new StdioServerTransport());

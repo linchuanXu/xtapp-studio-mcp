@@ -5,10 +5,12 @@ import { isInsideRoot, normalizeAbsolutePath } from './projectPath.mjs'
 
 export const MAX_FILES = 2000
 export const MAX_FILE_BYTES = 256 * 1024
+// 契约第 33 节：桌面组件版式文件每个不超过 8192 字节。
+export const MAX_WIDGET_LAYOUT_BYTES = 8192
 export const MAX_ASSETS = 2000
 export const MAX_ASSET_BYTES = 2 * 1024 * 1024
 // 与 Proxy preview_bridge.SOURCE_PATH 同步：API 2.x 打包全部 .lua（点开头的目录除外）。
-export const TEXT_FILE = /^(?:manifest\.json|[^/]+\.lua|(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)+[A-Za-z0-9_.-]+\.lua|(?:data|lang)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\.(?:tsv|txt|json))$/i
+export const TEXT_FILE = /^(?:manifest\.json|[^/]+\.lua|(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*\/)+[A-Za-z0-9_.-]+\.lua|(?:data|lang)\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\.(?:tsv|txt|json)|widgets\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\.json)$/i
 const ASSET_FILE = /^(?:assets|raw)\/[A-Za-z0-9_-]{1,23}\.(xic|png|jpe?g|webp)$/i
 const LOOKS_LIKE_SOURCE = /\.(lua|tsv|txt|json)$/i
 const SILENT_SKIP = /^(?:docs|tmp|prototypes|\.tmp)\//i
@@ -186,7 +188,8 @@ async function collectFiles(root) {
         }
         continue
       }
-      if (bytes.length > MAX_FILE_BYTES) { warnings.push(`${path} is over ${MAX_FILE_BYTES} bytes; skipped`); continue }
+      const limit = /^widgets\//i.test(path) ? MAX_WIDGET_LAYOUT_BYTES : MAX_FILE_BYTES
+      if (bytes.length > limit) { warnings.push(`${path} is over ${limit} bytes; skipped`); continue }
       totalBytes += bytes.length
       files[path] = bytes.toString('utf8')
     }

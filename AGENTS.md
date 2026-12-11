@@ -27,6 +27,8 @@ Choose exactly one lane:
    `docs/INSTALL_CODEX.md#uninstall`. Cursor convenience:
    `docs/INSTALL_CURSOR.md#uninstall`.
 6. **Refresh or release** — follow "Maintainer lane" below.
+7. **Publish an app** — the app previews and the user wants it on the
+   store or on their device. See "Publish an app" below.
 
 If the user wants to build or preview an app and did not ask to install,
 use Make an app. If they have not named a folder or app yet, quote the
@@ -79,7 +81,7 @@ with `get_xtapp_store_template`, then copy with `copy_xtapp_store_template`.
 The user-facing line is the one sentence in `AGENT_PROMPT.md`. This lane
 authorizes writing an XTApp after the user says that sentence, or names
 another folder or app. It does not authorize install changes, Git
-pushes, or store publishing.
+pushes, or store publishing (see Publish an app).
 
 If the user only asked to install, or has not named a folder or app,
 do not start this lane. Quote the create sentence and wait.
@@ -119,6 +121,24 @@ same as in the install lanes. `need_login_or_open_page` /
 Report the project directory, whether preview is `running`, and that
 login is still pending if it is. Never report success for a parent
 workspace preview.
+
+## Publish an app
+
+Use this lane when the user asks to publish, submit, release, update the
+store page, push to their device, roll back or unlist an app that already
+previews. Follow `skills/xtapp-store-publish/SKILL.md`. Every store tool
+runs in the signed-in official preview page for the same `projectDir`; the
+plugin never holds credentials.
+
+Order: preview → `xtapp_store_listing` → `xtapp_store_media` →
+`push_xtapp_to_device` (user self-test; never operate the device) →
+`submit_xtapp_for_review` → `xtapp_store_manage status`.
+
+Preparing listing text and images, pushing to the user's own device, and
+reading status are authorized by the request itself. Submitting for
+review, withdrawing, releasing, unlisting, rolling back, and restoring a
+snapshot need the user's explicit go-ahead in this conversation, passed as
+`confirm: true`. There is no path that skips store review.
 
 ## Install as MCP
 

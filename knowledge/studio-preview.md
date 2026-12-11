@@ -56,6 +56,23 @@
 
 右侧 widget 只报连接、应用名和 previewUrl，不是模拟器。Cursor 内置浏览器里打开的是同一张官网预览页。
 
+## 上架流程（写代码 → 预览 → 商店物料 → 推设备自测 → 送审 → 查版本）
+
+以下工具都在这个 `projectDir` 的官方预览页里执行，用作者自己的登录态；插件不带账号凭据。预览页没登录时请用户在那一页登录，不代填。
+
+1. 写代码，`run_xtapp_preview` 预览，X4 Pro 和 X4 Classic 都要能跑。
+2. `xtapp_store_listing`：`get` 看草稿、分类、`missingForSubmit`；`set` 只改传了的字段：`title`（≤30）、`subtitle` 一句话卖点（≤80）、`description`、`gameplay` 玩法与操作、`category`（七选一：makeityours、cozycorner、explore、simulation、stories、learning、everydayessentials）、`devices`、`releaseNotes` 更新日志、`releaseMode`（auto 审核通过自动上架，manual 通过后自己放出）。联网由服务端按 manifest 的 `permissions` 判断，不用填。
+3. `xtapp_store_media`：`generate kind=cover` 用当前预览画面装进机身、配标题卖点，出 1200×675 封面（也是 16:9 宣传图）；`kind=icon` 服务端画 512×512 商店图标；`kind=device_icons` 生成设备图标 88×88 / 200×150 写进 Studio 工程（再 `pull_xtapp_studio_source` 拉回本地）；`screenshot slot=1..8` 把当前画面放大到 1440×2400 上传，最多 8 张：先放 X4 Pro 画面，X4 Classic 紧接在后面，张数随意（比如 3 张 Pro + 2 张 Classic），按顺序填、不能跳号，每张自动记下机型；先用 `run_xtapp_preview` 切机型、点到要截的画面；`upload` 传本地图片（≤4 MiB）。
+4. `push_xtapp_to_device`：`list_devices` 看账号下绑定的设备，`push` 打包经云端推过去，设备联网后装进「应用」的 Pushed Apps。只推包，不替用户操作设备。
+5. `submit_xtapp_for_review`（`confirm: true`，先征得用户同意）：先存云工作区（版本号以 manifest.version 为准），再提交审核。首次上架和新版本都只能送审，没有绕过审核的路径。缺标题、卖点、机型时会列出来；图标和封面没传时服务器自动生成。
+6. `xtapp_store_manage`：`status` / `versions` 看审核状态、线上版本、安装码和每个版本；`withdraw` 撤回待审版本，`release` 放出已审核通过的手动上架版本，`unlist` 下架，`rollback` 换回审核通过过的旧版本。除查看外都要 `confirm: true`。
+
+另外：`xtapp_project_snapshots` 列出、新建、还原 Studio 工程快照（还原要 `confirm: true`，之后 `pull_xtapp_studio_source overwrite=true`）；`capture_xtapp_widget_preview` 把桌面组件按真机桌面画成 PNG。
+
+## Publishing flow (code → preview → store assets → device self-test → review → versions)
+
+The tools above run inside this `projectDir`'s official preview page with the author's own login; the plugin holds no credentials. Order: `run_xtapp_preview` → `xtapp_store_listing` (text, category, devices) → `xtapp_store_media` (1200x675 cover from the preview frame, 512x512 icon, device icons 88x88 / 200x150, up to 8 screenshots 1440x2400: X4 Pro first, then X4 Classic right after, any split, no gaps) → `push_xtapp_to_device` (cloud push to the user's bound device; never operate the device) → `submit_xtapp_for_review` with `confirm: true` after the user agrees (always goes through review) → `xtapp_store_manage` for status, versions, withdraw, release (approved manual releases only), unlist and rollback.
+
 ## 诊断
 
 按键不生效时，先查 `topic=input`，再调用 `inspect_xtapp_preview_context`。不要把 `queued` / `queued_timeout` / `not_connected` / `need_login_or_open_page` / `error` 报成运行成功。装完插件或重载 MCP 后需要新开一轮对话才会加载工具。

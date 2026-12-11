@@ -126,3 +126,22 @@ test('采集超过 80 个素材时仍全部进入快照', async () => {
     await rm(root, { recursive: true, force: true })
   }
 })
+
+test('桌面组件版式：widgets/ 下的 json 同步，超过 8192 字节跳过并提示，其他类型不同步', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'xtapp-snapshot-widgets-'))
+  try {
+    await mkdir(join(root, 'widgets'))
+    await writeFile(join(root, 'manifest.json'), '{"entry":"index.lua"}\n')
+    await writeFile(join(root, 'index.lua'), 'function on_draw() end\n')
+    await writeFile(join(root, 'widgets', 'today_2x1.json'), '{"nodes":[]}\n')
+    await writeFile(join(root, 'widgets', 'big_2x2.json'), `{${' '.repeat(8200)}}`)
+    await writeFile(join(root, 'widgets', 'notes.txt'), 'x')
+    const snapshot = await readProjectSnapshot(root)
+    assert.ok('widgets/today_2x1.json' in snapshot.files)
+    assert.equal('widgets/big_2x2.json' in snapshot.files, false)
+    assert.equal('widgets/notes.txt' in snapshot.files, false)
+    assert.match(snapshot.warnings.join('\n'), /widgets\/big_2x2\.json is over 8192 bytes/)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
